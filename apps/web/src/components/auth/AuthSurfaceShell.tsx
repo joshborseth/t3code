@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { APP_DISPLAY_NAME, APP_STAGE_LABEL } from "../../branding";
+import { BennyMark } from "../BennyMark";
 import { resolveSidebarStageBackdropVariant, StageBackdropArt } from "../SidebarStageBackdrop";
 
 /**
@@ -30,7 +31,8 @@ export function AuthSurfaceShell({ children }: { readonly children: ReactNode })
             />
           )}
           <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_20%,rgba(7,18,55,0.46)_100%)]" />
-          <div className="relative h-full p-5 sm:p-6">
+          <div className="relative flex h-full items-center gap-2.5 p-5 sm:p-6">
+            <BennyMark sizeClassName="size-8" slot="auth" />
             <p className="text-[10px] font-semibold tracking-[0.2em] text-white/80 uppercase">
               {APP_DISPLAY_NAME}
             </p>

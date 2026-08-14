@@ -39,6 +39,7 @@ import * as Duration from "effect/Duration";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
+import { BennyMark } from "../BennyMark";
 import {
   canCheckForUpdate,
   getDesktopUpdateButtonTooltip,
@@ -212,6 +213,7 @@ function backgroundActivityProfileSettings(profile: BackgroundActivityProfile) {
 function AboutVersionTitle() {
   return (
     <span className="inline-flex items-center gap-2">
+      <BennyMark sizeClassName="size-5" slot="about" />
       <span>Version</span>
       <code className="text-[11px] font-medium text-muted-foreground">{APP_VERSION}</code>
     </span>
