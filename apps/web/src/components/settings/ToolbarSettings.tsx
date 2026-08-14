@@ -1,4 +1,8 @@
-import { DEFAULT_HEADER_TOOLBAR, type ServerProviderSkill } from "@t3tools/contracts";
+import {
+  DEFAULT_HEADER_TOOLBAR,
+  type ProjectId,
+  type ServerProviderSkill,
+} from "@t3tools/contracts";
 import { withAddedPersonalSpell, withAddedProjectSpell } from "@t3tools/shared/headerToolbar";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/providerSkillScope";
 import { useAtomValue } from "@effect/atom-react";
@@ -7,6 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useHandleNewThread } from "~/hooks/useHandleNewThread";
 import { usePrimarySettings, useUpdatePrimarySettings } from "~/hooks/useSettings";
+import { useProjects } from "~/state/entities";
 import { primaryServerProvidersAtom } from "~/state/server";
 import { buildSpell, nextSpellId } from "~/spells";
 import { AddSpellDialog, takenSkillNamesForToolbar } from "../chat/AddSpellDialog";
@@ -19,9 +24,14 @@ export function ToolbarSettingsSection() {
   const updateSettings = useUpdatePrimarySettings();
   const providers = useAtomValue(primaryServerProvidersAtom);
   const { activeDraftThread, activeThread } = useHandleNewThread();
+  const projects = useProjects();
   const hash = useLocation({ select: (location) => location.hash.replace(/^#/, "") });
   const [addSpellOpen, setAddSpellOpen] = useState(false);
   const projectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
+  const projectTitleById = useMemo(
+    () => new Map<ProjectId, string>(projects.map((project) => [project.id, project.title])),
+    [projects],
+  );
   const toolbar = settings.headerToolbar ?? DEFAULT_HEADER_TOOLBAR;
   const skills = useMemo(() => {
     const byName = new Map<string, ServerProviderSkill>();
@@ -56,6 +66,7 @@ export function ToolbarSettingsSection() {
           toolbar={toolbar}
           skills={skills}
           projectId={projectId}
+          projectTitleById={projectTitleById}
           onChange={(next) => updateSettings({ headerToolbar: next })}
           onAddSpell={() => setAddSpellOpen(true)}
         />

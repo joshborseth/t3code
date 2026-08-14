@@ -1,11 +1,11 @@
-import type {
-  HeaderBuiltinId,
-  HeaderChromeId,
-  HeaderLayoutItem,
-  HeaderToolbar,
+import {
   ProjectId,
-  ServerProviderSkill,
-  Spell,
+  type HeaderBuiltinId,
+  type HeaderChromeId,
+  type HeaderLayoutItem,
+  type HeaderToolbar,
+  type ServerProviderSkill,
+  type Spell,
 } from "@t3tools/contracts";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/providerSkillScope";
 import {
@@ -44,20 +44,35 @@ function spellLabel(spell: Spell, skills: ReadonlyArray<ServerProviderSkill>): s
   return formatProviderSkillDisplayName({ name: spell.skillName });
 }
 
+function projectSpellGroups(
+  toolbar: HeaderToolbar,
+  projectId: ProjectId | null,
+): Array<{ projectId: ProjectId; spells: ReadonlyArray<Spell> }> {
+  if (projectId) {
+    return [{ projectId, spells: toolbar.projectSpells[projectId] ?? [] }];
+  }
+  return Object.entries(toolbar.projectSpells).map(([id, spells]) => ({
+    projectId: ProjectId.make(id),
+    spells,
+  }));
+}
+
 export function HeaderToolbarEditor({
   toolbar,
   skills,
   projectId,
+  projectTitleById,
   onChange,
   onAddSpell,
 }: {
   toolbar: HeaderToolbar;
   skills: ReadonlyArray<ServerProviderSkill>;
   projectId: ProjectId | null;
+  projectTitleById?: ReadonlyMap<ProjectId, string>;
   onChange: (toolbar: HeaderToolbar) => void;
   onAddSpell: () => void;
 }) {
-  const projectSpells = projectId ? (toolbar.projectSpells[projectId] ?? []) : [];
+  const spellGroups = projectSpellGroups(toolbar, projectId);
   const personalById = new Map(toolbar.spells.map((spell) => [spell.id, spell]));
 
   return (
@@ -136,36 +151,57 @@ export function HeaderToolbarEditor({
         </ul>
       </div>
 
-      {projectId ? (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-medium text-muted-foreground">This project</h3>
-          {projectSpells.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No project spells yet.</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {projectSpells.map((spell) => (
-                <li
-                  key={spell.id}
-                  className="flex items-center gap-1 rounded-md border border-border/60 px-2 py-1"
-                >
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {spellLabel(spell, skills)}
-                  </span>
-                  <Button
-                    type="button"
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={`Remove ${spellLabel(spell, skills)}`}
-                    onClick={() => onChange(withRemovedProjectSpell(toolbar, projectId, spell.id))}
-                  >
-                    <Trash2Icon />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      <div className="flex flex-col gap-1.5">
+        <h3 className="text-xs font-medium text-muted-foreground">
+          {projectId ? "This project" : "Project spells"}
+        </h3>
+        {projectId ? null : (
+          <p className="text-sm text-muted-foreground">
+            Project spells are added from a thread header. You can remove them here.
+          </p>
+        )}
+        {spellGroups.every((group) => group.spells.length === 0) ? (
+          <p className="text-sm text-muted-foreground">No project spells yet.</p>
+        ) : (
+          spellGroups.map((group) => {
+            if (group.spells.length === 0) return null;
+            const groupTitle =
+              projectId === null
+                ? (projectTitleById?.get(group.projectId) ?? group.projectId)
+                : null;
+            return (
+              <div key={group.projectId} className="flex flex-col gap-1">
+                {groupTitle ? (
+                  <h4 className="text-xs font-medium text-muted-foreground">{groupTitle}</h4>
+                ) : null}
+                <ul className="flex flex-col gap-1">
+                  {group.spells.map((spell) => (
+                    <li
+                      key={spell.id}
+                      className="flex items-center gap-1 rounded-md border border-border/60 px-2 py-1"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-sm">
+                        {spellLabel(spell, skills)}
+                      </span>
+                      <Button
+                        type="button"
+                        size="icon-xs"
+                        variant="ghost"
+                        aria-label={`Remove ${spellLabel(spell, skills)}`}
+                        onClick={() =>
+                          onChange(withRemovedProjectSpell(toolbar, group.projectId, spell.id))
+                        }
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })
+        )}
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <h3 className="text-xs font-medium text-muted-foreground">Window controls</h3>
