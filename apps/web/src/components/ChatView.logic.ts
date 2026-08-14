@@ -53,10 +53,10 @@ export function startNewThreadForProject(
 
 /** Same instance-id fallbacks ChatView uses for the active provider. */
 export function resolveActiveProviderInstanceId<T extends string>(input: {
-  readonly selectedInstanceId?: T | null;
-  readonly sessionInstanceId?: T | null;
-  readonly threadModelInstanceId?: T | null;
-  readonly projectDefaultInstanceId?: T | null;
+  readonly selectedInstanceId?: T | null | undefined;
+  readonly sessionInstanceId?: T | null | undefined;
+  readonly threadModelInstanceId?: T | null | undefined;
+  readonly projectDefaultInstanceId?: T | null | undefined;
 }): T | null {
   return (
     input.selectedInstanceId ??
