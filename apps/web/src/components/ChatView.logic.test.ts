@@ -26,6 +26,7 @@ import {
   isBranchMismatchDismissedForSession,
   reconcileMountedTerminalThreadIds,
   reconcileRetainedMountedThreadIds,
+  resolveActiveProviderInstanceId,
   resolveThreadMetadataUpdateForNextTurn,
   resolveSendEnvMode,
   scheduleEnvironmentReconnectWarning,
@@ -715,5 +716,37 @@ describe("hasServerAcknowledgedLocalDispatch", () => {
     expect(hasServerAcknowledgedLocalDispatch({ ...common, hasPendingApproval: true })).toBe(true);
     expect(hasServerAcknowledgedLocalDispatch({ ...common, hasPendingUserInput: true })).toBe(true);
     expect(hasServerAcknowledgedLocalDispatch({ ...common, threadError: "failed" })).toBe(true);
+  });
+});
+
+describe("resolveActiveProviderInstanceId", () => {
+  it("prefers the selected instance, then session, thread model, and project default", () => {
+    expect(
+      resolveActiveProviderInstanceId({
+        selectedInstanceId: ProviderInstanceId.make("codex_personal"),
+        sessionInstanceId: ProviderInstanceId.make("codex"),
+        threadModelInstanceId: ProviderInstanceId.make("claudeAgent"),
+        projectDefaultInstanceId: ProviderInstanceId.make("cursor"),
+      }),
+    ).toBe("codex_personal");
+    expect(
+      resolveActiveProviderInstanceId({
+        sessionInstanceId: ProviderInstanceId.make("codex"),
+        threadModelInstanceId: ProviderInstanceId.make("claudeAgent"),
+        projectDefaultInstanceId: ProviderInstanceId.make("cursor"),
+      }),
+    ).toBe("codex");
+    expect(
+      resolveActiveProviderInstanceId({
+        threadModelInstanceId: ProviderInstanceId.make("claudeAgent"),
+        projectDefaultInstanceId: ProviderInstanceId.make("cursor"),
+      }),
+    ).toBe("claudeAgent");
+    expect(
+      resolveActiveProviderInstanceId({
+        projectDefaultInstanceId: ProviderInstanceId.make("cursor"),
+      }),
+    ).toBe("cursor");
+    expect(resolveActiveProviderInstanceId({})).toBeNull();
   });
 });

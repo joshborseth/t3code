@@ -87,6 +87,14 @@
       "types": "./src/String.ts",
       "import": "./src/String.ts"
     },
+    "./headerToolbar": {
+      "types": "./src/headerToolbar.ts",
+      "import": "./src/headerToolbar.ts"
+    },
+    "./providerSkillScope": {
+      "types": "./src/providerSkillScope.ts",
+      "import": "./src/providerSkillScope.ts"
+    },
     "./projectScripts": {
       "types": "./src/projectScripts.ts",
       "import": "./src/projectScripts.ts"

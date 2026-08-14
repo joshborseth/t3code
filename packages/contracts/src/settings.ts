@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { TrimmedNonEmptyString, TrimmedString } from "./baseSchemas.ts";
+import { ProjectId, TrimmedNonEmptyString, TrimmedString } from "./baseSchemas.ts";
 import { ThreadEnvMode } from "./environment.ts";
 import {
   DEFAULT_TEXT_GENERATION_MODEL,
@@ -11,6 +11,7 @@ import {
 } from "./model.ts";
 import { ModelSelection } from "./orchestration.ts";
 import { ProviderInstanceConfig, ProviderInstanceId } from "./providerInstance.ts";
+import { MAX_SPELL_ID_LENGTH } from "./keybindings.ts";
 
 // ── Client Settings (local-only) ───────────────────────────────
 
@@ -537,6 +538,80 @@ export const BackgroundActivitySettings = Schema.Struct({
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type BackgroundActivitySettings = typeof BackgroundActivitySettings.Type;
 
+export const MAX_SPELL_SKILL_NAME_LENGTH = 128;
+export const MAX_SPELL_LABEL_LENGTH = 64;
+export const MAX_HEADER_TOOLBAR_SPELLS = 32;
+export const MAX_HEADER_TOOLBAR_PROJECT_SPELLS = 32;
+export const MAX_HEADER_TOOLBAR_PROJECTS = 100;
+export const MAX_HEADER_TOOLBAR_LAYOUT = 64;
+export const MAX_HEADER_TOOLBAR_HIDDEN_BUILTINS = 8;
+export const MAX_HEADER_TOOLBAR_HIDDEN_CHROME = 8;
+
+export const SpellId = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(MAX_SPELL_ID_LENGTH),
+  Schema.isPattern(/^[a-z0-9][a-z0-9-]*$/),
+);
+export type SpellId = typeof SpellId.Type;
+
+export const Spell = Schema.Struct({
+  id: SpellId,
+  skillName: TrimmedNonEmptyString.check(Schema.isMaxLength(MAX_SPELL_SKILL_NAME_LENGTH)),
+  label: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(MAX_SPELL_LABEL_LENGTH))),
+});
+export type Spell = typeof Spell.Type;
+
+export const HeaderBuiltinId = Schema.Literals(["scripts", "openIn", "git"]);
+export type HeaderBuiltinId = typeof HeaderBuiltinId.Type;
+
+export const HeaderChromeId = Schema.Literals(["terminal", "rightPanel"]);
+export type HeaderChromeId = typeof HeaderChromeId.Type;
+
+export const HeaderLayoutItem = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("builtin"),
+    id: HeaderBuiltinId,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("spell"),
+    id: SpellId,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("projectSpells"),
+  }),
+]);
+export type HeaderLayoutItem = typeof HeaderLayoutItem.Type;
+
+export const DEFAULT_HEADER_TOOLBAR_LAYOUT: ReadonlyArray<HeaderLayoutItem> = [
+  { kind: "projectSpells" },
+  { kind: "builtin", id: "scripts" },
+  { kind: "builtin", id: "openIn" },
+  { kind: "builtin", id: "git" },
+];
+
+export const HeaderToolbar = Schema.Struct({
+  spells: Schema.Array(Spell)
+    .check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_SPELLS))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  projectSpells: Schema.Record(
+    ProjectId,
+    Schema.Array(Spell).check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_PROJECT_SPELLS)),
+  )
+    .check(Schema.isMaxProperties(MAX_HEADER_TOOLBAR_PROJECTS))
+    .pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  layout: Schema.Array(HeaderLayoutItem)
+    .check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_LAYOUT))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([...DEFAULT_HEADER_TOOLBAR_LAYOUT]))),
+  hiddenBuiltins: Schema.Array(HeaderBuiltinId)
+    .check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_HIDDEN_BUILTINS))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  hiddenChrome: Schema.Array(HeaderChromeId)
+    .check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_HIDDEN_CHROME))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+});
+export type HeaderToolbar = typeof HeaderToolbar.Type;
+
+export const DEFAULT_HEADER_TOOLBAR: HeaderToolbar = Schema.decodeSync(HeaderToolbar)({});
+
 export const ServerSettings = Schema.Struct({
   // Legacy token-by-token assistant output. Deliberately a fresh key (was
   // `enableAssistantStreaming`): decoding drops the old key, so everyone,
@@ -611,6 +686,7 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   observability: ObservabilitySettings.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  headerToolbar: HeaderToolbar.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
 });
 export type ServerSettings = typeof ServerSettings.Type;
 
@@ -751,6 +827,7 @@ export const ServerSettingsPatch = Schema.Struct({
   // patches risk leaving driver-specific config in a half-merged state.
   // The web UI sends a fully-formed map every time it edits this field.
   providerInstances: Schema.optionalKey(Schema.Record(ProviderInstanceId, ProviderInstanceConfig)),
+  headerToolbar: Schema.optionalKey(HeaderToolbar),
 });
 export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 

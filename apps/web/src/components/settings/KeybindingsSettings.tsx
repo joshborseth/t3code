@@ -37,10 +37,12 @@ import { isElectron } from "../../env";
 import { useOpenInPreferredEditor } from "../../editorPreferences";
 import { formatShortcutLabel } from "../../keybindings";
 import { cn } from "../../lib/utils";
+import { commandForSpell } from "~/spells";
 import {
   primaryServerAvailableEditorsAtom,
   primaryServerKeybindingsAtom,
   primaryServerKeybindingsConfigPathAtom,
+  primaryServerSettingsAtom,
   serverEnvironment,
 } from "../../state/server";
 import { usePrimaryEnvironment } from "../../state/environments";
@@ -1085,6 +1087,7 @@ function NewKeybindingTableRow({
 export function KeybindingsSettingsPanel() {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const keybindingsConfigPath = useAtomValue(primaryServerKeybindingsConfigPathAtom);
+  const serverSettings = useAtomValue(primaryServerSettingsAtom);
   const availableEditors = useAtomValue(primaryServerAvailableEditorsAtom);
   const primaryEnvironment = usePrimaryEnvironment();
   const upsertKeybinding = useAtomCommand(serverEnvironment.upsertKeybinding, {
@@ -1103,7 +1106,18 @@ export function KeybindingsSettingsPanel() {
   const [savingCommand, setSavingCommand] = useState<KeybindingCommand | null>(null);
   const [isAddingBinding, setIsAddingBinding] = useState(false);
   const rows = useMemo(() => buildKeybindingRows(keybindings, query), [keybindings, query]);
-  const commandOptions = useMemo(() => buildKeybindingCommandOptions(keybindings), [keybindings]);
+  const spellCommands = useMemo(() => {
+    const toolbar = serverSettings.headerToolbar;
+    const ids = [
+      ...toolbar.spells.map((spell) => spell.id),
+      ...Object.values(toolbar.projectSpells).flatMap((spells) => spells.map((spell) => spell.id)),
+    ];
+    return ids.map(commandForSpell);
+  }, [serverSettings.headerToolbar]);
+  const commandOptions = useMemo(
+    () => buildKeybindingCommandOptions(keybindings, spellCommands),
+    [keybindings, spellCommands],
+  );
   const whenVariables = useMemo(() => buildWhenVariableOptions(), []);
 
   useEffect(() => {
