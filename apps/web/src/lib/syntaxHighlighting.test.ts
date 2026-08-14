@@ -9,10 +9,15 @@ vi.mock("@pierre/diffs", () => ({
   getSharedHighlighter,
 }));
 
-import { getSyntaxHighlighterPromise } from "./syntaxHighlighting";
+import {
+  getSyntaxHighlighterPromise,
+  MAX_SYNTAX_HIGHLIGHTER_CACHE_ENTRIES,
+  __resetSyntaxHighlighterCacheForTests,
+} from "./syntaxHighlighting";
 
 beforeEach(() => {
   getSharedHighlighter.mockReset();
+  __resetSyntaxHighlighterCacheForTests();
 });
 
 it("caches the recovered text highlighter for unsupported languages", async () => {
@@ -50,4 +55,22 @@ it("does not reuse a highlighter built for a different syntax theme", async () =
     2,
     expect.objectContaining({ themes: ["t3-syntax-b-dark"], langs: ["typescript"] }),
   );
+});
+
+it("evicts oldest highlighter entries when the cache is full", async () => {
+  const highlighter = {} as DiffsHighlighter;
+  getSharedHighlighter.mockResolvedValue(highlighter);
+
+  const first = getSyntaxHighlighterPromise("typescript", "theme-old");
+  for (let index = 0; index < MAX_SYNTAX_HIGHLIGHTER_CACHE_ENTRIES; index += 1) {
+    getSyntaxHighlighterPromise("typescript", `theme-${index}`);
+  }
+  const revived = getSyntaxHighlighterPromise("typescript", "theme-old");
+
+  expect(revived).not.toBe(first);
+  await expect(first).resolves.toBe(highlighter);
+  await expect(revived).resolves.toBe(highlighter);
+  expect(
+    getSharedHighlighter.mock.calls.filter((call) => call[0].themes[0] === "theme-old"),
+  ).toHaveLength(2);
 });

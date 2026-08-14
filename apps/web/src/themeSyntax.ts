@@ -22,6 +22,9 @@ export type VsCodeSyntaxTheme = Readonly<{
 
 export type ThemeSyntax = Readonly<Partial<Record<ThemeSyntaxAppearance, VsCodeSyntaxTheme>>>;
 
+/** Open VSX import and pasted JSON share this ceiling so a huge payload cannot hang the editor. */
+export const MAX_SYNTAX_TOKEN_COLORS = 4_000;
+
 export const SYNTAX_THEME_JSON_PLACEHOLDER = `{
   "tokenColors": [
     {
@@ -75,6 +78,7 @@ function parseTokenColors(value: unknown): ReadonlyArray<VsCodeTokenColor> | und
   for (const entry of value) {
     const parsed = parseTokenColor(entry);
     if (parsed) tokenColors.push(parsed);
+    if (tokenColors.length >= MAX_SYNTAX_TOKEN_COLORS) break;
   }
   return tokenColors.length > 0 ? tokenColors : undefined;
 }
@@ -82,10 +86,14 @@ function parseTokenColors(value: unknown): ReadonlyArray<VsCodeTokenColor> | und
 function parseSemanticTokenColors(value: unknown): Readonly<Record<string, unknown>> | undefined {
   if (!isRecord(value)) return undefined;
   const semanticTokenColors: Record<string, unknown> = {};
+  let count = 0;
   for (const [key, color] of Object.entries(value)) {
-    if (asFiniteString(key, 128)) semanticTokenColors[key] = color;
+    if (!asFiniteString(key, 128)) continue;
+    semanticTokenColors[key] = color;
+    count += 1;
+    if (count >= MAX_SYNTAX_TOKEN_COLORS) break;
   }
-  return Object.keys(semanticTokenColors).length > 0 ? semanticTokenColors : undefined;
+  return count > 0 ? semanticTokenColors : undefined;
 }
 
 function parseEditorColors(value: unknown): NonNullable<VsCodeSyntaxTheme["colors"]> | undefined {

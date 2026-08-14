@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 import { useTheme } from "./useTheme";
 import { resolveDiffThemeName, type DiffThemeName } from "../lib/diffRendering";
@@ -11,31 +11,33 @@ import {
   type ThemeAppearance,
 } from "../themePalette";
 
-export function useDiffTheme(): { appearance: ThemeAppearance; themeName: DiffThemeName } {
-  const { theme, resolvedTheme, themeHalves } = useTheme();
-  const previewRevision = useSyncExternalStore(
-    subscribeToThemePreview,
-    getThemePreviewRevision,
-    () => 0,
-  );
+type DiffTheme = { appearance: ThemeAppearance; themeName: DiffThemeName };
 
-  return useMemo(() => {
-    void previewRevision;
-    const previewAppearance = getThemePreviewAppearance();
-    if (previewAppearance) {
-      return {
-        appearance: previewAppearance,
-        themeName: resolveDiffThemeName(THEME_PREVIEW_ID, previewAppearance),
-      };
-    }
-    return {
-      appearance: resolvedTheme,
-      themeName: resolveDiffThemeName(
-        resolveThemeHalf(theme, themeHalves, resolvedTheme),
-        resolvedTheme,
-      ),
-    };
-  }, [previewRevision, resolvedTheme, theme, themeHalves]);
+let cachedDiffTheme: DiffTheme | null = null;
+
+function rememberDiffTheme(next: DiffTheme): DiffTheme {
+  if (
+    cachedDiffTheme &&
+    cachedDiffTheme.appearance === next.appearance &&
+    cachedDiffTheme.themeName === next.themeName
+  ) {
+    return cachedDiffTheme;
+  }
+  cachedDiffTheme = next;
+  return next;
+}
+
+export function useDiffTheme(): DiffTheme {
+  const { theme, resolvedTheme, themeHalves } = useTheme();
+  useSyncExternalStore(subscribeToThemePreview, getThemePreviewRevision, () => 0);
+
+  const previewAppearance = getThemePreviewAppearance();
+  const appearance = previewAppearance ?? resolvedTheme;
+  const themeName = previewAppearance
+    ? resolveDiffThemeName(THEME_PREVIEW_ID, previewAppearance)
+    : resolveDiffThemeName(resolveThemeHalf(theme, themeHalves, resolvedTheme), resolvedTheme);
+
+  return rememberDiffTheme({ appearance, themeName });
 }
 
 export function useDiffThemeName(): DiffThemeName {

@@ -3,6 +3,7 @@ import JSZip from "jszip";
 import { parse, type ParseError } from "jsonc-parser";
 
 import type { ThemeDefinition } from "./themePalette";
+import { MAX_SYNTAX_TOKEN_COLORS } from "./themeSyntax";
 import {
   isVsCodeThemeFile,
   pairVsCodeThemes,
@@ -334,7 +335,7 @@ function sanitizeTokenColors(value: unknown): unknown[] | undefined {
   for (const entry of value) {
     if (!isRecord(entry)) continue;
     tokenColors.push(entry);
-    if (tokenColors.length >= 4_000) break;
+    if (tokenColors.length >= MAX_SYNTAX_TOKEN_COLORS) break;
   }
   return tokenColors.length > 0 ? tokenColors : undefined;
 }
@@ -342,10 +343,14 @@ function sanitizeTokenColors(value: unknown): unknown[] | undefined {
 function sanitizeSemanticTokenColors(value: unknown): Record<string, unknown> | undefined {
   if (!isRecord(value)) return undefined;
   const semanticTokenColors: Record<string, unknown> = {};
+  let count = 0;
   for (const [key, color] of Object.entries(value)) {
-    if (key.length > 0 && key.length <= 128) semanticTokenColors[key] = color;
+    if (key.length === 0 || key.length > 128) continue;
+    semanticTokenColors[key] = color;
+    count += 1;
+    if (count >= MAX_SYNTAX_TOKEN_COLORS) break;
   }
-  return Object.keys(semanticTokenColors).length > 0 ? semanticTokenColors : undefined;
+  return count > 0 ? semanticTokenColors : undefined;
 }
 
 function sanitizeThemeObject(value: Record<string, unknown>): Record<string, unknown> {
@@ -599,9 +604,12 @@ async function loadThemeObject(
     ...(isRecord(base.semanticTokenColors) ? base.semanticTokenColors : {}),
     ...(isRecord(value.semanticTokenColors) ? value.semanticTokenColors : {}),
   };
-  if (tokenColors.length > 0) resolved.tokenColors = tokenColors;
+  if (tokenColors.length > 0) {
+    resolved.tokenColors = tokenColors.slice(0, MAX_SYNTAX_TOKEN_COLORS);
+  }
   if (Object.keys(semanticTokenColors).length > 0) {
-    resolved.semanticTokenColors = semanticTokenColors;
+    const semanticEntries = Object.entries(semanticTokenColors).slice(0, MAX_SYNTAX_TOKEN_COLORS);
+    resolved.semanticTokenColors = Object.fromEntries(semanticEntries);
   }
   cache.set(path, resolved);
   return resolved;

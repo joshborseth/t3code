@@ -6,6 +6,7 @@ import {
   getThemeColorsForMode,
   getThemeDefinition,
   getThemeModes,
+  getThemePreviewRevision,
   getThemePreviewSidebarArtwork,
   getThemePreferenceMode,
   isKnownThemePreference,
@@ -380,6 +381,36 @@ describe("theme files", () => {
     expect(listener).toHaveBeenCalledTimes(2);
 
     unsubscribe();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not invalidate syntax preview on repeated chrome color tweaks", () => {
+    vi.stubGlobal("document", {
+      documentElement: {
+        classList: { toggle: vi.fn() },
+        dataset: {},
+        style: { removeProperty: vi.fn(), setProperty: vi.fn() },
+      },
+    });
+
+    const before = getThemePreviewRevision();
+    applyThemeColorPreview(T3_CHAT_THEME.colors, "light");
+    const afterSetup = getThemePreviewRevision();
+    expect(afterSetup).toBeGreaterThan(before);
+
+    applyThemeColorPreview(T3_CHAT_THEME.colors, "light");
+    applyThemeColorPreview(
+      { ...T3_CHAT_THEME.colors, accent: T3_CHAT_THEME.colors.canvas },
+      "light",
+    );
+    expect(getThemePreviewRevision()).toBe(afterSetup);
+
+    const darkColors = getThemeColorsForMode(T3_CHAT_THEME, "dark");
+    expect(darkColors).not.toBeNull();
+    applyThemeColorPreview(darkColors ?? T3_CHAT_THEME.colors, "dark");
+    expect(getThemePreviewRevision()).toBeGreaterThan(afterSetup);
+
+    applyThemePalette("system");
     vi.unstubAllGlobals();
   });
 

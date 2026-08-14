@@ -1988,7 +1988,10 @@ export function applyThemeColorPreview(colors: ThemeColors, appearance: ThemeApp
 
   // Drafts become user-controlled themes when saved, so their preview keeps
   // the fixed stage artwork hidden even when it was seeded from a built-in.
-  const alreadyPreviewing = themePreviewAppearance !== null || themePreviewSidebarArtwork !== null;
+  // Chrome color tweaks are CSS variables only — do not notify syntax/diff
+  // subscribers on every hex keystroke. Notify when preview appearance
+  // flips; the first setup is already announced by hiding sidebar artwork.
+  const previousAppearance = themePreviewAppearance;
   themePreviewAppearance = appearance;
   setThemePreviewSidebarArtwork(false);
   root.dataset.themeId = THEME_PREVIEW_ID;
@@ -1997,7 +2000,9 @@ export function applyThemeColorPreview(colors: ThemeColors, appearance: ThemeApp
     // A half-typed hex keeps the last good value instead of blanking the role.
     if (isThemeColor(value)) root.style.setProperty(APP_THEME_VARIABLES[role], value);
   }
-  if (alreadyPreviewing) notifyThemePreview();
+  if (previousAppearance !== null && previousAppearance !== appearance) {
+    notifyThemePreview();
+  }
 }
 
 export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppearance): void {

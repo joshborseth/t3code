@@ -8,8 +8,12 @@ vi.mock("@pierre/diffs", () => ({
   registerCustomTheme,
 }));
 
-import { applySyntaxThemePreview, resolveDiffThemeName } from "./syntaxThemeRuntime";
-import { invalidateCustomThemes, THEME_PREVIEW_ID } from "../themePalette";
+import {
+  applySyntaxThemePreview,
+  resolveDiffThemeName,
+  __resetSyntaxThemeRuntimeForTests,
+} from "./syntaxThemeRuntime";
+import { getThemePreviewRevision, invalidateCustomThemes, THEME_PREVIEW_ID } from "../themePalette";
 
 const TOKEN_COLORS = [
   {
@@ -18,10 +22,19 @@ const TOKEN_COLORS = [
   },
 ];
 
+const OTHER_TOKEN_COLORS = [
+  {
+    scope: "keyword",
+    settings: { foreground: "#ff79c6" },
+  },
+];
+
 describe("resolveDiffThemeName", () => {
   beforeEach(() => {
     registerCustomTheme.mockClear();
+    __resetSyntaxThemeRuntimeForTests();
   });
+
   it("falls back to Pierre when a theme has no syntax payload", () => {
     expect(resolveDiffThemeName("grove", "dark")).toBe("pierre-dark");
     expect(resolveDiffThemeName("grove", "light")).toBe("pierre-light");
@@ -58,6 +71,34 @@ describe("resolveDiffThemeName", () => {
     applySyntaxThemePreview({ tokenColors: TOKEN_COLORS }, "dark");
     expect(resolveDiffThemeName(THEME_PREVIEW_ID, "dark")).toBe("t3-syntax-__preview-dark");
     expect(resolveDiffThemeName(THEME_PREVIEW_ID, "light")).toBe("pierre-light");
+    applySyntaxThemePreview(undefined, "dark");
+  });
+
+  it("reuses one preview theme name and reads the latest tokenColors", async () => {
+    applySyntaxThemePreview({ tokenColors: TOKEN_COLORS }, "dark");
+    const firstName = resolveDiffThemeName(THEME_PREVIEW_ID, "dark");
+    expect(firstName).toBe("t3-syntax-__preview-dark");
+
+    const loader = registerCustomTheme.mock.calls.find(([name]) => name === firstName)?.[1] as
+      | (() => Promise<Record<string, unknown>>)
+      | undefined;
+    expect(loader).toEqual(expect.any(Function));
+    await expect(loader!()).resolves.toMatchObject({ tokenColors: TOKEN_COLORS });
+
+    applySyntaxThemePreview({ tokenColors: OTHER_TOKEN_COLORS }, "dark");
+    expect(resolveDiffThemeName(THEME_PREVIEW_ID, "dark")).toBe(firstName);
+    expect(registerCustomTheme.mock.calls.filter(([name]) => name === firstName)).toHaveLength(1);
+    await expect(loader!()).resolves.toMatchObject({ tokenColors: OTHER_TOKEN_COLORS });
+
+    applySyntaxThemePreview(undefined, "dark");
+  });
+
+  it("increments the theme preview revision when syntax changes", () => {
+    const before = getThemePreviewRevision();
+    applySyntaxThemePreview({ tokenColors: TOKEN_COLORS }, "dark");
+    expect(getThemePreviewRevision()).toBe(before + 1);
+    applySyntaxThemePreview({ tokenColors: OTHER_TOKEN_COLORS }, "dark");
+    expect(getThemePreviewRevision()).toBe(before + 2);
     applySyntaxThemePreview(undefined, "dark");
   });
 });

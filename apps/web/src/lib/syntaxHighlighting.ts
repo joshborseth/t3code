@@ -4,10 +4,28 @@ import {
   type SupportedLanguages,
 } from "@pierre/diffs";
 
+export const MAX_SYNTAX_HIGHLIGHTER_CACHE_ENTRIES = 64;
+
 const highlighterPromiseCache = new Map<string, Promise<DiffsHighlighter>>();
 
 function highlighterCacheKey(language: string, themeName: string): string {
   return `${language}:${themeName}`;
+}
+
+function rememberHighlighter(
+  cacheKey: string,
+  promise: Promise<DiffsHighlighter>,
+): Promise<DiffsHighlighter> {
+  if (highlighterPromiseCache.has(cacheKey)) {
+    highlighterPromiseCache.delete(cacheKey);
+  }
+  highlighterPromiseCache.set(cacheKey, promise);
+  while (highlighterPromiseCache.size > MAX_SYNTAX_HIGHLIGHTER_CACHE_ENTRIES) {
+    const oldestKey = highlighterPromiseCache.keys().next().value;
+    if (oldestKey === undefined || oldestKey === cacheKey) break;
+    highlighterPromiseCache.delete(oldestKey);
+  }
+  return promise;
 }
 
 export function getSyntaxHighlighterPromise(
@@ -16,7 +34,10 @@ export function getSyntaxHighlighterPromise(
 ): Promise<DiffsHighlighter> {
   const cacheKey = highlighterCacheKey(language, themeName);
   const cached = highlighterPromiseCache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    rememberHighlighter(cacheKey, cached);
+    return cached;
+  }
 
   const promise = getSharedHighlighter({
     themes: [themeName],
@@ -31,6 +52,9 @@ export function getSyntaxHighlighterPromise(
     // Language not supported by Shiki — fall back to "text"
     return getSyntaxHighlighterPromise("text", themeName);
   });
-  highlighterPromiseCache.set(cacheKey, promise);
-  return promise;
+  return rememberHighlighter(cacheKey, promise);
+}
+
+export function __resetSyntaxHighlighterCacheForTests(): void {
+  highlighterPromiseCache.clear();
 }

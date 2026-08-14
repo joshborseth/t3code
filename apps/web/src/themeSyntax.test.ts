@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   applySyntaxThemeJson,
   extractVsCodeSyntax,
+  MAX_SYNTAX_TOKEN_COLORS,
   parseThemeSyntax,
   SYNTAX_THEME_JSON_PLACEHOLDER,
 } from "./themeSyntax";
@@ -91,5 +92,21 @@ describe("theme syntax JSON", () => {
       /light" or "dark/,
     );
     expect(JSON.parse(SYNTAX_THEME_JSON_PLACEHOLDER)).toHaveProperty("tokenColors");
+  });
+
+  it("caps pasted tokenColors and semantic token keys", () => {
+    const tokenColors = Array.from({ length: MAX_SYNTAX_TOKEN_COLORS + 25 }, (_, index) => ({
+      scope: `token.${index}`,
+      settings: { foreground: "#ffffff" },
+    }));
+    const semanticTokenColors = Object.fromEntries(
+      Array.from({ length: MAX_SYNTAX_TOKEN_COLORS + 10 }, (_, index) => [
+        `token${index}`,
+        "#ffffff",
+      ]),
+    );
+    const syntax = extractVsCodeSyntax({ tokenColors, semanticTokenColors });
+    expect(syntax?.tokenColors).toHaveLength(MAX_SYNTAX_TOKEN_COLORS);
+    expect(Object.keys(syntax?.semanticTokenColors ?? {})).toHaveLength(MAX_SYNTAX_TOKEN_COLORS);
   });
 });
