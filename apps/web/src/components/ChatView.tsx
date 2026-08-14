@@ -16,6 +16,7 @@ import {
   type ThreadId,
   type TurnId,
   type KeybindingCommand,
+  type HeaderToolbar,
   OrchestrationThreadActivity,
   ProviderInteractionMode,
   ProviderDriverKind,
@@ -176,6 +177,13 @@ import {
   nextProjectScriptId,
   projectScriptIdFromCommand,
 } from "~/projectScripts";
+import { spellIdFromCommand } from "~/spells";
+import { onSpellCastRequest } from "~/spellCastBus";
+import {
+  buildSpellCastPrompt,
+  isHeaderChromeHidden,
+  resolveHeaderToolbar,
+} from "@t3tools/shared/headerToolbar";
 import { newDraftId, newMessageId, newThreadId } from "~/lib/utils";
 import { useBrowserHistoryStore } from "~/browserHistoryStore";
 import { getProviderModelCapabilities, resolveSelectableProvider } from "../providerModels";
@@ -184,6 +192,7 @@ import {
   useClientSettings,
   useClientSettingsHydrated,
   useEnvironmentSettings,
+  useUpdateEnvironmentSettings,
 } from "../hooks/useSettings";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
@@ -1282,6 +1291,7 @@ function ChatViewContent(props: ChatViewProps) {
   }, [routeKind, routeThreadRef, routeThreadState]);
   const markThreadVisited = useUiStateStore((store) => store.markThreadVisited);
   const settings = useEnvironmentSettings(environmentId);
+  const updateEnvironmentSettings = useUpdateEnvironmentSettings(environmentId);
   // New-thread defaults live in the primary environment's settings.json (the
   // settings UI never writes to remote environments), so read them from the
   // primary server rather than the thread's environment.
@@ -1329,6 +1339,7 @@ function ChatViewContent(props: ChatViewProps) {
     (store) => store.setLogicalProjectDraftThreadId,
   );
   const promptRef = useRef("");
+  const castSpellRef = useRef<(skillName: string) => void>(() => undefined);
   const composerImagesRef = useRef<ComposerImageAttachment[]>([]);
   const composerTerminalContextsRef = useRef<TerminalContextDraft[]>([]);
   const composerElementContextsRef = useRef<ElementContextDraft[]>([]);
@@ -2655,6 +2666,28 @@ function ChatViewContent(props: ChatViewProps) {
   )
     ? activeProviderStatus
     : null;
+  const headerToolbar = settings.headerToolbar;
+  const resolvedToolbarItems = useMemo(
+    () =>
+      resolveHeaderToolbar({
+        toolbar: headerToolbar,
+        projectId: activeProject?.id ?? null,
+        skills: activeProviderStatus?.skills ?? [],
+      }),
+    [activeProject?.id, activeProviderStatus?.skills, headerToolbar],
+  );
+  const persistHeaderToolbar = useCallback(
+    (toolbar: HeaderToolbar) => {
+      updateEnvironmentSettings({ headerToolbar: toolbar });
+    },
+    [updateEnvironmentSettings],
+  );
+  const canCastSpell =
+    !isWorking && !isConnecting && Boolean(activeProviderStatus) && Boolean(activeProject);
+  const canCastSpellRef = useRef(canCastSpell);
+  canCastSpellRef.current = canCastSpell;
+  const providerSkillsRef = useRef(activeProviderStatus?.skills ?? []);
+  providerSkillsRef.current = activeProviderStatus?.skills ?? [];
   const hasTimelineTopBanner = Boolean(visibleThreadError) || visibleProviderStatus !== null;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
@@ -4776,12 +4809,27 @@ function ChatViewContent(props: ChatViewProps) {
       }
 
       const scriptId = projectScriptIdFromCommand(command);
-      if (!scriptId || !activeProject) return;
-      const script = activeProject.scripts.find((entry) => entry.id === scriptId);
-      if (!script) return;
+      if (scriptId && activeProject) {
+        const script = activeProject.scripts.find((entry) => entry.id === scriptId);
+        if (script) {
+          event.preventDefault();
+          event.stopPropagation();
+          void runProjectScript(script);
+        }
+        return;
+      }
+
+      const spellId = spellIdFromCommand(command);
+      if (!spellId) return;
+      const personalSpell = headerToolbar.spells.find((spell) => spell.id === spellId);
+      const projectSpell = activeProject
+        ? headerToolbar.projectSpells[activeProject.id]?.find((spell) => spell.id === spellId)
+        : undefined;
+      const spell = personalSpell ?? projectSpell;
+      if (!spell) return;
       event.preventDefault();
       event.stopPropagation();
-      void runProjectScript(script);
+      castSpellRef.current(spell.skillName);
     };
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);
@@ -4800,6 +4848,7 @@ function ChatViewContent(props: ChatViewProps) {
     splitTerminal,
     splitPanelTerminal,
     keybindings,
+    headerToolbar,
     onToggleDiff,
     toggleRightPanel,
     toggleTerminalVisibility,
@@ -5318,6 +5367,20 @@ function ChatViewContent(props: ChatViewProps) {
       resetLocalDispatch();
     }
   };
+
+  const castSpell = (skillName: string) => {
+    if (!canCastSpellRef.current) return;
+    const skill = providerSkillsRef.current.find((entry) => entry.name === skillName);
+    if (!skill?.enabled) return;
+    const nextPrompt = buildSpellCastPrompt({ skillName, draft: promptRef.current });
+    promptRef.current = nextPrompt;
+    setComposerDraftPrompt(composerDraftTarget, nextPrompt);
+    composerRef.current?.resetCursorState({ prompt: nextPrompt });
+    void onSend();
+  };
+  castSpellRef.current = castSpell;
+
+  useEffect(() => onSpellCastRequest((skillName) => castSpellRef.current(skillName)), []);
 
   const onInterrupt = async () => {
     if (!activeThread) return;
@@ -5991,6 +6054,10 @@ function ChatViewContent(props: ChatViewProps) {
 
   const panelToggleControls = (
     <PanelLayoutControls
+      showTerminalControl={
+        !isHeaderChromeHidden(headerToolbar, "terminal") || terminalUiState.terminalOpen
+      }
+      showRightPanelControl={!isHeaderChromeHidden(headerToolbar, "rightPanel") || rightPanelOpen}
       terminalAvailable={activeProject !== null}
       terminalOpen={terminalUiState.terminalOpen}
       terminalShortcutLabel={shortcutLabelForCommand(keybindings, "terminal.toggle")}
@@ -6186,6 +6253,14 @@ function ChatViewContent(props: ChatViewProps) {
             availableEditors={availableEditors}
             rightPanelOpen={rightPanelOpen}
             gitCwd={gitCwd}
+            toolbar={headerToolbar}
+            resolvedToolbarItems={resolvedToolbarItems}
+            skills={activeProviderStatus?.skills ?? []}
+            projectId={activeProject?.id ?? null}
+            providerLabel={activeProviderStatus?.displayName?.trim() || null}
+            canCastSpell={canCastSpell}
+            onCastSpell={castSpell}
+            onChangeToolbar={persistHeaderToolbar}
             onNewThreadInProject={handleNewThreadInActiveProject}
             onRunProjectScript={runProjectScript}
             onAddProjectScript={saveProjectScript}

@@ -449,6 +449,25 @@ describe("serverSettings helpers", () => {
     });
   });
 
+  it("replaces header toolbar arrays instead of merging by index", () => {
+    const current = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      headerToolbar: {
+        ...DEFAULT_SERVER_SETTINGS.headerToolbar,
+        spells: [
+          { id: "review", skillName: "review" },
+          { id: "commit", skillName: "commit" },
+        ],
+      },
+    });
+    const next = applyServerSettingsPatch(current, {
+      headerToolbar: {
+        ...current.headerToolbar,
+        spells: [{ id: "review", skillName: "review" }],
+      },
+    });
+    expect(next.headerToolbar.spells).toEqual([{ id: "review", skillName: "review" }]);
+  });
+
   it("replaces the complete background override record", () => {
     const current = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       backgroundActivity: {

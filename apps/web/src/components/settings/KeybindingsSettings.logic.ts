@@ -93,6 +93,9 @@ function sourceForBinding(binding: ResolvedKeybindingRule): KeybindingSource {
   if (String(binding.command).startsWith("script.")) {
     return "Project";
   }
+  if (String(binding.command).startsWith("spell.")) {
+    return "Custom";
+  }
 
   const bindingKey = shortcutToKeybindingInput(binding.shortcut);
   const bindingWhen = whenAstToExpression(binding.whenAst);
@@ -254,6 +257,7 @@ export function buildWhenVariableOptions(): ReadonlyArray<WhenVariableOption> {
 
 export function buildKeybindingCommandOptions(
   keybindings: ResolvedKeybindingsConfig,
+  extraCommands: ReadonlyArray<KeybindingCommand> = [],
 ): ReadonlyArray<KeybindingCommandOption> {
   const commands = new Set<KeybindingCommand>();
   for (const binding of DEFAULT_RESOLVED_KEYBINDINGS) {
@@ -261,6 +265,9 @@ export function buildKeybindingCommandOptions(
   }
   for (const binding of keybindings) {
     commands.add(binding.command);
+  }
+  for (const command of extraCommands) {
+    commands.add(command);
   }
   return [...commands].toSorted((left, right) =>
     commandLabel(left).localeCompare(commandLabel(right)),
@@ -271,6 +278,9 @@ export function commandLabel(command: KeybindingCommand): string {
   const raw = String(command);
   if (raw.startsWith("script.") && raw.endsWith(".run")) {
     return `Run Script: ${titleCaseCommandSegment(raw.slice("script.".length, -".run".length))}`;
+  }
+  if (raw.startsWith("spell.") && raw.endsWith(".cast")) {
+    return `Cast Spell: ${titleCaseCommandSegment(raw.slice("spell.".length, -".cast".length))}`;
   }
   return raw.split(".").map(titleCaseCommandSegment).join(": ");
 }

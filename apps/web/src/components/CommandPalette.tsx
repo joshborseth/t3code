@@ -16,6 +16,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
+  DEFAULT_HEADER_TOOLBAR,
   type DesktopWslState,
   type EnvironmentId,
   type FilesystemBrowseResult,
@@ -25,6 +26,8 @@ import {
   type SourceControlRepositoryInfo,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
 } from "@t3tools/contracts";
+import { resolveHeaderToolbar } from "@t3tools/shared/headerToolbar";
+import type { ResolvedHeaderToolbarItem } from "@t3tools/shared/headerToolbar";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import {
@@ -37,6 +40,8 @@ import {
   MessageSquareIcon,
   PaletteIcon,
   SettingsIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
   SquarePenIcon,
   TextSearchIcon,
 } from "lucide-react";
@@ -119,6 +124,9 @@ import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sideb
 import { resolveEnvironmentOptionLabel } from "./BranchToolbar.logic";
 import { CommandPaletteContent } from "./CommandPaletteContent";
 import { CommandPaletteResults } from "./CommandPaletteResults";
+import { spellButtonLabel } from "./chat/SpellButton";
+import { commandForSpell } from "../spells";
+import { openAddSpell, openCustomizeToolbar, requestSpellCast } from "../spellCastBus";
 import { AzureDevOpsIcon, BitbucketIcon, GitHubIcon, GitLabIcon } from "./Icons";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
@@ -126,7 +134,11 @@ import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog"
 import { toggleThemeEditorForTheme } from "./settings/themeEditorStore";
 import { ThreadCommandSubtitle } from "./ThreadCommandSubtitle";
 import { ThreadRowLeadingStatus, ThreadRowTrailingStatus } from "./ThreadStatusIndicators";
-import { primaryServerKeybindingsAtom, primaryServerProvidersAtom } from "../state/server";
+import {
+  primaryServerKeybindingsAtom,
+  primaryServerProvidersAtom,
+  primaryServerSettingsAtom,
+} from "../state/server";
 import {
   deriveProviderInstanceEntries,
   resolveDefaultProviderModelSelection,
@@ -589,6 +601,7 @@ function OpenCommandPaletteDialog(props: {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const { theme, themeHalves, resolvedTheme } = useTheme();
   const providers = useAtomValue(primaryServerProvidersAtom);
+  const serverSettings = useAtomValue(primaryServerSettingsAtom);
   const providerEntryByEnvironmentAndInstanceId = useMemo(() => {
     const map = new Map<string, ProviderInstanceEntry>();
     for (const environment of environments) {
@@ -846,6 +859,19 @@ function OpenCommandPaletteDialog(props: {
   const currentProjectEnvironmentId =
     activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
   const currentProjectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
+  const resolvedSpellItems = useMemo(() => {
+    const skillsByName = new Map(
+      providers.flatMap((provider) => provider.skills ?? []).map((skill) => [skill.name, skill]),
+    );
+    return resolveHeaderToolbar({
+      toolbar: serverSettings.headerToolbar ?? DEFAULT_HEADER_TOOLBAR,
+      projectId: currentProjectId,
+      skills: [...skillsByName.values()],
+    }).filter(
+      (item): item is Extract<ResolvedHeaderToolbarItem, { kind: "spell" }> =>
+        item.kind === "spell",
+    );
+  }, [currentProjectId, providers, serverSettings.headerToolbar]);
   const currentProjectCwd = currentProjectId
     ? (projectCwdById.get(currentProjectId) ?? null)
     : null;
@@ -1541,6 +1567,44 @@ function OpenCommandPaletteDialog(props: {
       });
     },
   });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:customize-toolbar",
+    searchTerms: ["customize toolbar", "header", "spells", "skill button", "layout"],
+    title: "Customize toolbar",
+    icon: <SlidersHorizontalIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openCustomizeToolbar();
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:add-spell",
+    searchTerms: ["add spell", "skill button", "toolbar", "cast"],
+    title: "Add spell",
+    icon: <SparklesIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      openAddSpell();
+    },
+  });
+
+  for (const item of resolvedSpellItems) {
+    const label = spellButtonLabel(item);
+    actionItems.push({
+      kind: "action",
+      value: `action:cast-spell:${item.spell.id}`,
+      searchTerms: ["cast", "spell", "skill", label, item.spell.skillName],
+      title: `Cast ${label}`,
+      icon: <SparklesIcon className={ITEM_ICON_CLASS} />,
+      disabled: item.availability.status !== "ready",
+      shortcutCommand: commandForSpell(item.spell.id),
+      run: async () => {
+        requestSpellCast(item.spell.skillName);
+      },
+    });
+  }
 
   actionItems.push({
     kind: "action",

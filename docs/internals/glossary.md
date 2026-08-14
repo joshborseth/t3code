@@ -8,6 +8,7 @@ This is a living glossary for T3 Code. It explains what common terms mean in thi
 
 - [Project and workspace](#project-and-workspace)
 - [Thread timeline](#thread-timeline)
+- [Client UI](#client-ui)
 - [Orchestration](#orchestration)
 - [Provider runtime](#provider-runtime)
 - [Checkpointing](#checkpointing)
@@ -37,6 +38,12 @@ The main durable unit of conversation and workspace history. In [the orchestrati
 #### Turn
 
 A single user-to-assistant work cycle inside a thread. It starts with user input and ends when the session leaves `running` status, which [projector.ts][4] treats as the authoritative completion signal (`settledTurnStateForSessionStatus`). Checkpoint and diff work may settle afterward without changing when the turn ended. See [the contracts][1] and [ProviderRuntimeIngestion.ts][5].
+
+### Client UI
+
+#### Spell
+
+A header button that casts a provider skill in the current thread. Skills themselves stay provider-discovered `SKILL.md` directories, selected in the composer with `$`. Spells are stored on `ServerSettings.headerToolbar` and send `$skillName` via `thread.turn.start`. Personal spells bind user-scoped skills and show in every thread; project spells bind project-scoped skills and show only in that project.
 
 #### Activity
 

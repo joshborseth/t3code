@@ -117,6 +117,7 @@ import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ThemeLibrary } from "./ThemeSettings";
+import { ToolbarSettingsSection } from "./ToolbarSettings";
 import {
   backgroundActivityOverrideSettings,
   backgroundActivitySharedPolicySettings,
@@ -1066,6 +1067,8 @@ export function AppearanceSettingsPanel() {
           />
         ) : null}
       </SettingsSection>
+
+      <ToolbarSettingsSection />
 
       <TypographySection />
     </SettingsPageContainer>

@@ -179,6 +179,38 @@ describe("ServerSettings worktree defaults", () => {
   });
 });
 
+describe("ServerSettings.headerToolbar", () => {
+  it("defaults to an empty customizable toolbar", () => {
+    const settings = decodeServerSettings({});
+    expect(settings.headerToolbar.spells).toEqual([]);
+    expect(settings.headerToolbar.projectSpells).toEqual({});
+    expect(settings.headerToolbar.layout).toEqual([
+      { kind: "projectSpells" },
+      { kind: "builtin", id: "scripts" },
+      { kind: "builtin", id: "openIn" },
+      { kind: "builtin", id: "git" },
+    ]);
+    expect(settings.headerToolbar.hiddenBuiltins).toEqual([]);
+    expect(settings.headerToolbar.hiddenChrome).toEqual([]);
+  });
+
+  it("accepts a full toolbar replacement patch", () => {
+    const patch = decodeServerSettingsPatch({
+      headerToolbar: {
+        spells: [{ id: "review", skillName: "review" }],
+        layout: [
+          { kind: "spell", id: "review" },
+          { kind: "builtin", id: "git" },
+        ],
+        hiddenBuiltins: ["scripts"],
+        hiddenChrome: ["terminal"],
+      },
+    });
+    expect(patch.headerToolbar?.spells).toEqual([{ id: "review", skillName: "review" }]);
+    expect(patch.headerToolbar?.hiddenBuiltins).toEqual(["scripts"]);
+  });
+});
+
 describe("ServerSettings.sourceControlWritingStyle", () => {
   it("defaults all style settings for legacy configs", () => {
     const settings = decodeServerSettings({});

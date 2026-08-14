@@ -126,6 +126,16 @@ it.effect("accepts dynamic script run commands", () =>
   }),
 );
 
+it.effect("accepts dynamic spell cast commands", () =>
+  Effect.gen(function* () {
+    const parsed = yield* decode(KeybindingRule, {
+      key: "mod+shift+r",
+      command: "spell.review.cast",
+    });
+    assert.strictEqual(parsed.command, "spell.review.cast");
+  }),
+);
+
 it.effect("parses keybindings array payload", () =>
   Effect.gen(function* () {
     const parsed = yield* decode(KeybindingsConfig, [

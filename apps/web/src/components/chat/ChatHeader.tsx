@@ -1,11 +1,15 @@
 import {
   type EnvironmentId,
   type EditorId,
+  type HeaderToolbar,
+  type ProjectId,
   type ProjectScript,
   type ResolvedKeybindingsConfig,
+  type ServerProviderSkill,
   type ThreadId,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { ResolvedHeaderToolbarItem } from "@t3tools/shared/headerToolbar";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -21,15 +25,14 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import GitActionsControl from "../GitActionsControl";
 import { type DraftId } from "~/composerDraftStore";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
-import ProjectScriptsControl, {
+import {
   type NewProjectScriptInput,
   type ProjectScriptActionResult,
 } from "../ProjectScriptsControl";
-import { OpenInPicker } from "./OpenInPicker";
+import { HeaderToolbarActions } from "./HeaderToolbarActions";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useT3ProjectFileScripts } from "~/hooks/useT3ProjectFileScripts";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
@@ -62,7 +65,15 @@ interface ChatHeaderProps {
   availableEditors: ReadonlyArray<EditorId>;
   rightPanelOpen: boolean;
   gitCwd: string | null;
+  toolbar: HeaderToolbar;
+  resolvedToolbarItems: ReadonlyArray<ResolvedHeaderToolbarItem>;
+  skills: ReadonlyArray<ServerProviderSkill>;
+  projectId: ProjectId | null;
+  providerLabel: string | null;
+  canCastSpell: boolean;
   readonly onOpenPullRequest?: ((number: number) => void) | undefined;
+  onCastSpell: (skillName: string) => void;
+  onChangeToolbar: (toolbar: HeaderToolbar) => void;
   onNewThreadInProject: () => void;
   onRunProjectScript: (script: ProjectScript) => void;
   onAddProjectScript: (input: NewProjectScriptInput) => Promise<ProjectScriptActionResult>;
@@ -116,7 +127,15 @@ export const ChatHeader = memo(function ChatHeader({
   availableEditors,
   rightPanelOpen,
   gitCwd,
+  toolbar,
+  resolvedToolbarItems,
+  skills,
+  projectId,
+  providerLabel,
+  canCastSpell,
   onOpenPullRequest,
+  onCastSpell,
+  onChangeToolbar,
   onNewThreadInProject,
   onRunProjectScript,
   onAddProjectScript,
@@ -300,42 +319,37 @@ export const ChatHeader = memo(function ChatHeader({
           )}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
-      <div
-        data-chat-header-actions
+      <HeaderToolbarActions
         className={cn(
-          "flex shrink-0 items-center justify-end gap-2 @3xl/header-actions:gap-3",
+          "flex shrink-0 flex-nowrap items-center justify-end gap-2 @3xl/header-actions:gap-3",
           rightPanelOpen ? "pr-0" : "pr-16",
         )}
-      >
-        {activeProjectScripts && (
-          <ProjectScriptsControl
-            scripts={activeProjectScripts}
-            fileScripts={fileScripts}
-            keybindings={keybindings}
-            preferredScriptId={preferredScriptId}
-            onRunScript={onRunProjectScript}
-            onAddScript={onAddProjectScript}
-            onUpdateScript={onUpdateProjectScript}
-            onDeleteScript={onDeleteProjectScript}
-          />
-        )}
-        {showOpenInPicker && (
-          <OpenInPicker
-            environmentId={activeThreadEnvironmentId}
-            keybindings={keybindings}
-            availableEditors={availableEditors}
-            openInCwd={openInCwd}
-          />
-        )}
-        {activeProjectName && (
-          <GitActionsControl
-            gitCwd={gitCwd}
-            activeThreadRef={scopeThreadRef(activeThreadEnvironmentId, activeThreadId)}
-            onOpenPullRequest={onOpenPullRequest}
-            {...(draftId ? { draftId } : {})}
-          />
-        )}
-      </div>
+        toolbar={toolbar}
+        resolvedItems={resolvedToolbarItems}
+        skills={skills}
+        projectId={projectId}
+        providerLabel={providerLabel}
+        canCast={canCastSpell}
+        keybindings={keybindings}
+        activeProjectScripts={activeProjectScripts}
+        fileScripts={fileScripts}
+        preferredScriptId={preferredScriptId}
+        showOpenInPicker={showOpenInPicker}
+        activeProjectName={activeProjectName}
+        environmentId={activeThreadEnvironmentId}
+        availableEditors={availableEditors}
+        openInCwd={openInCwd}
+        gitCwd={gitCwd}
+        activeThreadRef={activeThreadRef}
+        {...(draftId ? { draftId } : {})}
+        {...(onOpenPullRequest ? { onOpenPullRequest } : {})}
+        onCastSpell={onCastSpell}
+        onChangeToolbar={onChangeToolbar}
+        onRunProjectScript={onRunProjectScript}
+        onAddProjectScript={onAddProjectScript}
+        onUpdateProjectScript={onUpdateProjectScript}
+        onDeleteProjectScript={onDeleteProjectScript}
+      />
     </div>
   );
 });
