@@ -51,6 +51,22 @@ export function startNewThreadForProject(
   return true;
 }
 
+/** Same instance-id fallbacks ChatView uses for the active provider. */
+export function resolveActiveProviderInstanceId<T extends string>(input: {
+  readonly selectedInstanceId?: T | null;
+  readonly sessionInstanceId?: T | null;
+  readonly threadModelInstanceId?: T | null;
+  readonly projectDefaultInstanceId?: T | null;
+}): T | null {
+  return (
+    input.selectedInstanceId ??
+    input.sessionInstanceId ??
+    input.threadModelInstanceId ??
+    input.projectDefaultInstanceId ??
+    null
+  );
+}
+
 export function resolveThreadMetadataUpdateForNextTurn(input: {
   currentModelSelection: ModelSelection;
   nextModelSelection?: ModelSelection;

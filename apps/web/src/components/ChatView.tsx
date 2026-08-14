@@ -192,7 +192,7 @@ import {
   useClientSettings,
   useClientSettingsHydrated,
   useEnvironmentSettings,
-  useUpdateEnvironmentSettings,
+  useUpdatePrimarySettings,
 } from "../hooks/useSettings";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
@@ -317,6 +317,7 @@ import {
   deriveLockedProvider,
   readFileAsDataUrl,
   reconcileMountedTerminalThreadIds,
+  resolveActiveProviderInstanceId,
   resolveThreadMetadataUpdateForNextTurn,
   resolveSendEnvMode,
   revokeBlobPreviewUrl,
@@ -1291,11 +1292,12 @@ function ChatViewContent(props: ChatViewProps) {
   }, [routeKind, routeThreadRef, routeThreadState]);
   const markThreadVisited = useUiStateStore((store) => store.markThreadVisited);
   const settings = useEnvironmentSettings(environmentId);
-  const updateEnvironmentSettings = useUpdateEnvironmentSettings(environmentId);
-  // New-thread defaults live in the primary environment's settings.json (the
-  // settings UI never writes to remote environments), so read them from the
-  // primary server rather than the thread's environment.
+  // New-thread defaults and global UI prefs (header toolbar) live in the
+  // primary environment's settings.json (the settings UI never writes to
+  // remote environments), so read them from the primary server rather than
+  // the thread's environment.
   const primaryServerSettings = useAtomValue(primaryServerSettingsAtom);
+  const updatePrimarySettings = useUpdatePrimarySettings();
   const setStickyComposerModelSelection = useComposerDraftStore(
     (store) => store.setStickyModelSelection,
   );
@@ -2636,12 +2638,12 @@ function ChatViewContent(props: ChatViewProps) {
   const selectedProviderInstanceId =
     providerStatuses.find((status) => status.instanceId === selectedProviderByThreadId)
       ?.instanceId ?? null;
-  const activeProviderInstanceId =
-    selectedProviderInstanceId ??
-    activeThread?.session?.providerInstanceId ??
-    activeThread?.modelSelection.instanceId ??
-    activeProject?.defaultModelSelection?.instanceId ??
-    null;
+  const activeProviderInstanceId = resolveActiveProviderInstanceId({
+    selectedInstanceId: selectedProviderInstanceId,
+    sessionInstanceId: activeThread?.session?.providerInstanceId,
+    threadModelInstanceId: activeThread?.modelSelection.instanceId,
+    projectDefaultInstanceId: activeProject?.defaultModelSelection?.instanceId,
+  });
   const activeProviderStatus = useMemo(() => {
     if (activeProviderInstanceId) {
       return (
@@ -2666,7 +2668,9 @@ function ChatViewContent(props: ChatViewProps) {
   )
     ? activeProviderStatus
     : null;
-  const headerToolbar = settings.headerToolbar;
+  // Same primary store Settings and the command palette write. Per-environment
+  // keys such as timestampFormat stay on `settings` above.
+  const headerToolbar = primaryServerSettings.headerToolbar;
   const resolvedToolbarItems = useMemo(
     () =>
       resolveHeaderToolbar({
@@ -2678,9 +2682,9 @@ function ChatViewContent(props: ChatViewProps) {
   );
   const persistHeaderToolbar = useCallback(
     (toolbar: HeaderToolbar) => {
-      updateEnvironmentSettings({ headerToolbar: toolbar });
+      updatePrimarySettings({ headerToolbar: toolbar });
     },
-    [updateEnvironmentSettings],
+    [updatePrimarySettings],
   );
   const canCastSpell =
     !isWorking && !isConnecting && Boolean(activeProviderStatus) && Boolean(activeProject);

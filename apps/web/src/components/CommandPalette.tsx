@@ -125,8 +125,9 @@ import { resolveEnvironmentOptionLabel } from "./BranchToolbar.logic";
 import { CommandPaletteContent } from "./CommandPaletteContent";
 import { CommandPaletteResults } from "./CommandPaletteResults";
 import { spellButtonLabel } from "./chat/SpellButton";
+import { resolveActiveProviderInstanceId } from "./ChatView.logic";
 import { commandForSpell } from "../spells";
-import { openAddSpell, openCustomizeToolbar, requestSpellCast } from "../spellCastBus";
+import { isChatHeaderMounted, openAddSpell, requestSpellCast } from "../spellCastBus";
 import { AzureDevOpsIcon, BitbucketIcon, GitHubIcon, GitLabIcon } from "./Icons";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ProjectFilePicker } from "./files/ProjectFilePicker";
@@ -859,19 +860,45 @@ function OpenCommandPaletteDialog(props: {
   const currentProjectEnvironmentId =
     activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
   const currentProjectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
+  const currentProject = currentProjectId
+    ? (projects.find((project) => project.id === currentProjectId) ?? null)
+    : null;
+  const hasActiveThread = activeThread !== null || activeDraftThread !== null;
   const resolvedSpellItems = useMemo(() => {
-    const skillsByName = new Map(
-      providers.flatMap((provider) => provider.skills ?? []).map((skill) => [skill.name, skill]),
-    );
+    const activeProviderInstanceId = hasActiveThread
+      ? resolveActiveProviderInstanceId({
+          sessionInstanceId: activeThread?.session?.providerInstanceId,
+          threadModelInstanceId: activeThread?.modelSelection.instanceId,
+          projectDefaultInstanceId: currentProject?.defaultModelSelection?.instanceId,
+        })
+      : null;
+    const activeProviderSkills =
+      hasActiveThread && currentProjectEnvironmentId && activeProviderInstanceId
+        ? (providerEntryByEnvironmentAndInstanceId.get(
+            `${currentProjectEnvironmentId}:${activeProviderInstanceId}`,
+          )?.snapshot.skills ??
+          providers.find((provider) => provider.instanceId === activeProviderInstanceId)?.skills ??
+          [])
+        : [];
     return resolveHeaderToolbar({
       toolbar: serverSettings.headerToolbar ?? DEFAULT_HEADER_TOOLBAR,
       projectId: currentProjectId,
-      skills: [...skillsByName.values()],
+      skills: activeProviderSkills,
     }).filter(
       (item): item is Extract<ResolvedHeaderToolbarItem, { kind: "spell" }> =>
         item.kind === "spell",
     );
-  }, [currentProjectId, providers, serverSettings.headerToolbar]);
+  }, [
+    activeDraftThread,
+    activeThread,
+    currentProject?.defaultModelSelection?.instanceId,
+    currentProjectEnvironmentId,
+    currentProjectId,
+    hasActiveThread,
+    providerEntryByEnvironmentAndInstanceId,
+    providers,
+    serverSettings.headerToolbar,
+  ]);
   const currentProjectCwd = currentProjectId
     ? (projectCwdById.get(currentProjectId) ?? null)
     : null;
@@ -1575,7 +1602,11 @@ function OpenCommandPaletteDialog(props: {
     title: "Customize toolbar",
     icon: <SlidersHorizontalIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      openCustomizeToolbar();
+      await navigate({
+        to: "/settings/appearance",
+        hash: "toolbar",
+        hashScrollIntoView: false,
+      });
     },
   });
 
@@ -1586,7 +1617,15 @@ function OpenCommandPaletteDialog(props: {
     title: "Add spell",
     icon: <SparklesIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      openAddSpell();
+      if (isChatHeaderMounted()) {
+        openAddSpell();
+        return;
+      }
+      await navigate({
+        to: "/settings/appearance",
+        hash: "add-spell",
+        hashScrollIntoView: false,
+      });
     },
   });
 
@@ -1598,7 +1637,7 @@ function OpenCommandPaletteDialog(props: {
       searchTerms: ["cast", "spell", "skill", label, item.spell.skillName],
       title: `Cast ${label}`,
       icon: <SparklesIcon className={ITEM_ICON_CLASS} />,
-      disabled: item.availability.status !== "ready",
+      disabled: !hasActiveThread || item.availability.status !== "ready",
       shortcutCommand: commandForSpell(item.spell.id),
       run: async () => {
         requestSpellCast(item.spell.skillName);

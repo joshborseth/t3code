@@ -1,11 +1,12 @@
 import { DEFAULT_HEADER_TOOLBAR, type ServerProviderSkill } from "@t3tools/contracts";
-import { withAddedPersonalSpell } from "@t3tools/shared/headerToolbar";
+import { withAddedPersonalSpell, withAddedProjectSpell } from "@t3tools/shared/headerToolbar";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/providerSkillScope";
 import { useAtomValue } from "@effect/atom-react";
+import { useLocation } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
+import { useHandleNewThread } from "~/hooks/useHandleNewThread";
 import { usePrimarySettings, useUpdatePrimarySettings } from "~/hooks/useSettings";
-import { onOpenAddSpell, onOpenCustomizeToolbar } from "~/spellCastBus";
 import { primaryServerProvidersAtom } from "~/state/server";
 import { buildSpell, nextSpellId } from "~/spells";
 import { AddSpellDialog, takenSkillNamesForToolbar } from "../chat/AddSpellDialog";
@@ -17,7 +18,10 @@ export function ToolbarSettingsSection() {
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
   const providers = useAtomValue(primaryServerProvidersAtom);
+  const { activeDraftThread, activeThread } = useHandleNewThread();
+  const hash = useLocation({ select: (location) => location.hash.replace(/^#/, "") });
   const [addSpellOpen, setAddSpellOpen] = useState(false);
+  const projectId = activeThread?.projectId ?? activeDraftThread?.projectId ?? null;
   const toolbar = settings.headerToolbar ?? DEFAULT_HEADER_TOOLBAR;
   const skills = useMemo(() => {
     const byName = new Map<string, ServerProviderSkill>();
@@ -30,23 +34,16 @@ export function ToolbarSettingsSection() {
     }
     return [...byName.values()];
   }, [providers]);
-  const takenSkillNames = useMemo(() => takenSkillNamesForToolbar(toolbar, null), [toolbar]);
+  const takenSkillNames = useMemo(
+    () => takenSkillNamesForToolbar(toolbar, projectId),
+    [projectId, toolbar],
+  );
 
-  useEffect(
-    () =>
-      onOpenCustomizeToolbar(() => {
-        document.getElementById("toolbar")?.scrollIntoView({ block: "start" });
-      }),
-    [],
-  );
-  useEffect(
-    () =>
-      onOpenAddSpell(() => {
-        document.getElementById("toolbar")?.scrollIntoView({ block: "start" });
-        setAddSpellOpen(true);
-      }),
-    [],
-  );
+  useEffect(() => {
+    if (hash !== "add-spell") return;
+    document.getElementById("toolbar")?.scrollIntoView({ block: "start" });
+    setAddSpellOpen(true);
+  }, [hash]);
 
   return (
     <SettingsSection {...searchableSetting("toolbar")} className="pt-2">
@@ -58,7 +55,7 @@ export function ToolbarSettingsSection() {
         <HeaderToolbarEditor
           toolbar={toolbar}
           skills={skills}
-          projectId={null}
+          projectId={projectId}
           onChange={(next) => updateSettings({ headerToolbar: next })}
           onAddSpell={() => setAddSpellOpen(true)}
         />
@@ -68,7 +65,7 @@ export function ToolbarSettingsSection() {
         onOpenChange={setAddSpellOpen}
         skills={skills}
         takenSkillNames={takenSkillNames}
-        projectAvailable={false}
+        projectAvailable={projectId !== null}
         onChoose={(skill, shelf) => {
           const existingIds = [
             ...toolbar.spells.map((spell) => spell.id),
@@ -81,7 +78,10 @@ export function ToolbarSettingsSection() {
             skill.name,
             formatProviderSkillDisplayName(skill),
           );
-          const next = shelf === "project" ? toolbar : withAddedPersonalSpell(toolbar, spell);
+          const next =
+            shelf === "project" && projectId
+              ? withAddedProjectSpell(toolbar, projectId, spell)
+              : withAddedPersonalSpell(toolbar, spell);
           updateSettings({ headerToolbar: next });
           setAddSpellOpen(false);
         }}

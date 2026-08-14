@@ -321,7 +321,7 @@ export const ChatHeader = memo(function ChatHeader({
       </WorkspaceBreadcrumb>
       <HeaderToolbarActions
         className={cn(
-          "flex shrink-0 flex-nowrap items-center justify-end gap-2 @3xl/header-actions:gap-3",
+          "flex shrink-0 flex-wrap items-center justify-end gap-2 @3xl/header-actions:gap-3",
           rightPanelOpen ? "pr-0" : "pr-16",
         )}
         toolbar={toolbar}

@@ -20,7 +20,7 @@ import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from
 
 import { type DraftId } from "~/composerDraftStore";
 import { readLocalApi } from "~/localApi";
-import { onOpenAddSpell, onOpenCustomizeToolbar } from "~/spellCastBus";
+import { onOpenAddSpell } from "~/spellCastBus";
 import { buildSpell, nextSpellId } from "~/spells";
 import GitActionsControl from "../GitActionsControl";
 import {
@@ -101,7 +101,6 @@ export function HeaderToolbarActions({
     [projectId, toolbar],
   );
 
-  useEffect(() => onOpenCustomizeToolbar(() => setCustomizeOpen(true)), []);
   useEffect(
     () =>
       onOpenAddSpell(() => {
@@ -112,10 +111,10 @@ export function HeaderToolbarActions({
   );
 
   const handleActionsContextMenu = (event: ReactMouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
     const api = readLocalApi();
     if (!api) return;
+    event.preventDefault();
+    event.stopPropagation();
     void api.contextMenu
       .show(
         [

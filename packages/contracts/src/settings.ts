@@ -538,6 +538,15 @@ export const BackgroundActivitySettings = Schema.Struct({
 }).pipe(Schema.withDecodingDefault(Effect.succeed({})));
 export type BackgroundActivitySettings = typeof BackgroundActivitySettings.Type;
 
+export const MAX_SPELL_SKILL_NAME_LENGTH = 128;
+export const MAX_SPELL_LABEL_LENGTH = 64;
+export const MAX_HEADER_TOOLBAR_SPELLS = 32;
+export const MAX_HEADER_TOOLBAR_PROJECT_SPELLS = 32;
+export const MAX_HEADER_TOOLBAR_PROJECTS = 100;
+export const MAX_HEADER_TOOLBAR_LAYOUT = 64;
+export const MAX_HEADER_TOOLBAR_HIDDEN_BUILTINS = 8;
+export const MAX_HEADER_TOOLBAR_HIDDEN_CHROME = 8;
+
 export const SpellId = TrimmedNonEmptyString.check(
   Schema.isMaxLength(MAX_SPELL_ID_LENGTH),
   Schema.isPattern(/^[a-z0-9][a-z0-9-]*$/),
@@ -546,8 +555,8 @@ export type SpellId = typeof SpellId.Type;
 
 export const Spell = Schema.Struct({
   id: SpellId,
-  skillName: TrimmedNonEmptyString,
-  label: Schema.optional(TrimmedNonEmptyString),
+  skillName: TrimmedNonEmptyString.check(Schema.isMaxLength(MAX_SPELL_SKILL_NAME_LENGTH)),
+  label: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(MAX_SPELL_LABEL_LENGTH))),
 });
 export type Spell = typeof Spell.Type;
 
@@ -580,17 +589,24 @@ export const DEFAULT_HEADER_TOOLBAR_LAYOUT: ReadonlyArray<HeaderLayoutItem> = [
 ];
 
 export const HeaderToolbar = Schema.Struct({
-  spells: Schema.Array(Spell).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  projectSpells: Schema.Record(ProjectId, Schema.Array(Spell)).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
-  layout: Schema.Array(HeaderLayoutItem).pipe(
-    Schema.withDecodingDefault(Effect.succeed([...DEFAULT_HEADER_TOOLBAR_LAYOUT])),
-  ),
-  hiddenBuiltins: Schema.Array(HeaderBuiltinId).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
-  hiddenChrome: Schema.Array(HeaderChromeId).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  spells: Schema.Array(Spell)
+    .check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_SPELLS))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  projectSpells: Schema.Record(
+    ProjectId,
+    Schema.Array(Spell).check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_PROJECT_SPELLS)),
+  )
+    .check(Schema.isMaxProperties(MAX_HEADER_TOOLBAR_PROJECTS))
+    .pipe(Schema.withDecodingDefault(Effect.succeed({}))),
+  layout: Schema.Array(HeaderLayoutItem)
+    .check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_LAYOUT))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([...DEFAULT_HEADER_TOOLBAR_LAYOUT]))),
+  hiddenBuiltins: Schema.Array(HeaderBuiltinId)
+    .check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_HIDDEN_BUILTINS))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  hiddenChrome: Schema.Array(HeaderChromeId)
+    .check(Schema.isMaxLength(MAX_HEADER_TOOLBAR_HIDDEN_CHROME))
+    .pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 });
 export type HeaderToolbar = typeof HeaderToolbar.Type;
 

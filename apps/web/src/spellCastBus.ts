@@ -1,5 +1,4 @@
 const SPELL_CAST_EVENT = "t3code:cast-spell";
-const CUSTOMIZE_TOOLBAR_EVENT = "t3code:customize-toolbar";
 const ADD_SPELL_EVENT = "t3code:add-spell";
 
 export function requestSpellCast(skillName: string): void {
@@ -16,13 +15,11 @@ export function onSpellCastRequest(listener: (skillName: string) => void): () =>
   return () => window.removeEventListener(SPELL_CAST_EVENT, handler);
 }
 
-export function openCustomizeToolbar(): void {
-  window.dispatchEvent(new Event(CUSTOMIZE_TOOLBAR_EVENT));
-}
-
-export function onOpenCustomizeToolbar(listener: () => void): () => void {
-  window.addEventListener(CUSTOMIZE_TOOLBAR_EVENT, listener);
-  return () => window.removeEventListener(CUSTOMIZE_TOOLBAR_EVENT, listener);
+/** Header actions, read at event time so the palette can prefer that dialog. */
+export function isChatHeaderMounted(): boolean {
+  return (
+    typeof document !== "undefined" && document.querySelector("[data-chat-header-actions]") !== null
+  );
 }
 
 export function openAddSpell(): void {

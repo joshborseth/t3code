@@ -6,6 +6,12 @@ import {
   ClientSettingsSchema,
   ClientSettingsPatch,
   DEFAULT_SERVER_SETTINGS,
+  MAX_HEADER_TOOLBAR_LAYOUT,
+  MAX_HEADER_TOOLBAR_PROJECTS,
+  MAX_HEADER_TOOLBAR_PROJECT_SPELLS,
+  MAX_HEADER_TOOLBAR_SPELLS,
+  MAX_SPELL_LABEL_LENGTH,
+  MAX_SPELL_SKILL_NAME_LENGTH,
   ServerSettings,
   ServerSettingsPatch,
 } from "./settings.ts";
@@ -208,6 +214,73 @@ describe("ServerSettings.headerToolbar", () => {
     });
     expect(patch.headerToolbar?.spells).toEqual([{ id: "review", skillName: "review" }]);
     expect(patch.headerToolbar?.hiddenBuiltins).toEqual(["scripts"]);
+  });
+
+  it("rejects oversize spell fields and toolbar collections", () => {
+    expect(() =>
+      decodeServerSettingsPatch({
+        headerToolbar: {
+          spells: [{ id: "review", skillName: "x".repeat(MAX_SPELL_SKILL_NAME_LENGTH + 1) }],
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      decodeServerSettingsPatch({
+        headerToolbar: {
+          spells: [
+            {
+              id: "review",
+              skillName: "review",
+              label: "x".repeat(MAX_SPELL_LABEL_LENGTH + 1),
+            },
+          ],
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      decodeServerSettingsPatch({
+        headerToolbar: {
+          spells: Array.from({ length: MAX_HEADER_TOOLBAR_SPELLS + 1 }, (_, index) => ({
+            id: `s${index}`,
+            skillName: `skill-${index}`,
+          })),
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      decodeServerSettingsPatch({
+        headerToolbar: {
+          projectSpells: {
+            proj_1: Array.from({ length: MAX_HEADER_TOOLBAR_PROJECT_SPELLS + 1 }, (_, index) => ({
+              id: `s${index}`,
+              skillName: `skill-${index}`,
+            })),
+          },
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      decodeServerSettingsPatch({
+        headerToolbar: {
+          projectSpells: Object.fromEntries(
+            Array.from({ length: MAX_HEADER_TOOLBAR_PROJECTS + 1 }, (_, index) => [
+              `proj_${index}`,
+              [{ id: "review", skillName: "review" }],
+            ]),
+          ),
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      decodeServerSettingsPatch({
+        headerToolbar: {
+          layout: Array.from({ length: MAX_HEADER_TOOLBAR_LAYOUT + 1 }, () => ({
+            kind: "builtin",
+            id: "git",
+          })),
+        },
+      }),
+    ).toThrow();
   });
 });
 
