@@ -5,7 +5,7 @@ import { bennyForSlot } from "../benny";
 /**
  * Circular Benny mark, matching the desktop sidebar lockup.
  */
-export function T3Wordmark(props: { readonly height: number; readonly slot: string }) {
+export function BennyMark(props: { readonly height: number; readonly slot: string }) {
   return (
     <Image
       accessibilityLabel="Benny"

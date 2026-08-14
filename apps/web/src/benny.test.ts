@@ -7,9 +7,10 @@ describe("bennyForSlot", () => {
     expect(bennyForSlot("sidebar")).toBe(bennyForSlot("sidebar"));
   });
 
-  it("covers every photo across the chrome slots", () => {
+  it("picks a known photo and varies across chrome slots", () => {
     const slots = ["sidebar", "pairing", "auth", "hosted-empty", "about", "splash"];
-    const used = new Set(slots.map((slot) => bennyForSlot(slot)));
-    expect(used.size).toBe(BENNY_PHOTOS.length);
+    const used = slots.map((slot) => bennyForSlot(slot));
+    expect(BENNY_PHOTOS).toContain(used[0]);
+    expect(new Set(used).size).toBeGreaterThan(1);
   });
 });

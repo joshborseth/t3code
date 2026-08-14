@@ -10,9 +10,8 @@ export const BENNY_HERO = require("../../assets/benny/benny-hero.jpg");
 
 export function bennyForSlot(slot: string): (typeof BENNY_PHOTOS)[number] {
   let hash = 0;
-  for (let i = 0; i < slot.length; i++) {
-    hash = (Math.imul(hash, 31) + slot.charCodeAt(i)) | 0;
+  for (let index = 0; index < slot.length; index += 1) {
+    hash = Math.imul(hash, 31) + slot.charCodeAt(index);
   }
-  const index = Math.abs(hash) % BENNY_PHOTOS.length;
-  return BENNY_PHOTOS[index]!;
+  return BENNY_PHOTOS[(hash >>> 0) % BENNY_PHOTOS.length]!;
 }
