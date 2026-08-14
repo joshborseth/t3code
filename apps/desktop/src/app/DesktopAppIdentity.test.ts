@@ -198,6 +198,7 @@ describe("DesktopAppIdentity", () => {
         assert.equal(calls.setAboutPanelOptions[0]?.applicationName, "Benny (Alpha)");
         assert.equal(calls.setAboutPanelOptions[0]?.applicationVersion, "1.2.3");
         assert.equal(calls.setAboutPanelOptions[0]?.version, "0123456789ab");
+        assert.equal(calls.setAboutPanelOptions[0]?.iconPath, "/icon.png");
         assert.deepEqual(calls.setDockIcon, ["/icon.png"]);
       }),
       {

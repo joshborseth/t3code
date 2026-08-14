@@ -221,6 +221,15 @@ function AboutVersionTitle() {
   );
 }
 
+function AboutBennyPortrait() {
+  return (
+    <div className="flex flex-col items-center gap-2 py-2">
+      <BennyMark sizeClassName="size-24 shadow-md ring-2 ring-border" slot="hero" />
+      <p className="text-xs text-muted-foreground">Chief executive cat</p>
+    </div>
+  );
+}
+
 function AboutVersionSection() {
   const updateState = useDesktopUpdateState();
   const [isChangingUpdateChannel, setIsChangingUpdateChannel] = useState(false);
@@ -2283,6 +2292,7 @@ export function GeneralSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection title="About">
+        <AboutBennyPortrait />
         {isElectron || HOSTED_APP_CHANNEL ? (
           <AboutVersionSection />
         ) : (

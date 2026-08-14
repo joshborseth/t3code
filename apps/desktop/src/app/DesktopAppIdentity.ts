@@ -119,11 +119,14 @@ export const make = Effect.gen(function* () {
 
   const configure = Effect.gen(function* () {
     const commitHash = yield* resolveAboutCommitHash;
+    const iconPaths = yield* assets.iconPaths;
+    const aboutIconPath = Option.getOrUndefined(iconPaths.png);
     yield* electronApp.setName(environment.displayName);
     yield* electronApp.setAboutPanelOptions({
       applicationName: environment.displayName,
       applicationVersion: environment.appVersion,
       version: Option.getOrElse(commitHash, () => "unknown"),
+      ...(aboutIconPath === undefined ? {} : { iconPath: aboutIconPath }),
     });
 
     if (environment.platform === "win32") {
@@ -135,7 +138,6 @@ export const make = Effect.gen(function* () {
     }
 
     if (environment.platform === "darwin") {
-      const iconPaths = yield* assets.iconPaths;
       yield* Option.match(iconPaths.png, {
         onNone: () => Effect.void,
         onSome: electronApp.setDockIcon,

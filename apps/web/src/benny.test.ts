@@ -8,7 +8,7 @@ describe("bennyForSlot", () => {
   });
 
   it("picks a known photo and varies across chrome slots", () => {
-    const slots = ["sidebar", "pairing", "auth", "hosted-empty", "about", "splash"];
+    const slots = ["sidebar", "pairing", "auth", "hosted-empty", "about", "splash", "no-projects"];
     const used = slots.map((slot) => bennyForSlot(slot));
     expect(BENNY_PHOTOS).toContain(used[0]);
     expect(new Set(used).size).toBeGreaterThan(1);
