@@ -6,6 +6,7 @@ import {
   getThemeColorsForMode,
   getThemeDefinition,
   getThemeModes,
+  getThemePreviewRevision,
   getThemePreviewSidebarArtwork,
   getThemePreferenceMode,
   isKnownThemePreference,
@@ -302,6 +303,51 @@ describe("theme files", () => {
     expect(parseThemeFile(JSON.parse(serialized)).collection).toEqual(theme.collection);
   });
 
+  it("round-trips VS Code syntax highlighting and keeps it off chrome edits", () => {
+    const syntax = {
+      dark: {
+        tokenColors: [
+          {
+            scope: ["comment"],
+            settings: { foreground: "#6272a4" },
+          },
+        ],
+        colors: { "editor.foreground": "#f8f8f2", "editor.background": "#282a36" },
+      },
+    };
+    const theme = parseThemeFile({
+      version: THEME_FILE_VERSION,
+      id: "dracula",
+      name: "Dracula",
+      appearance: "dark",
+      colors: { canvas: "#282a36", accent: "#bd93f9" },
+      syntax,
+    });
+    expect(theme.syntax).toEqual(syntax);
+    const serialized = JSON.parse(serializeThemeFile(theme));
+    expect(serialized.syntax).toEqual(syntax);
+    expect(parseThemeFile(serialized).syntax).toEqual(syntax);
+
+    const chromeOnly = parseThemeFile({
+      version: THEME_FILE_VERSION,
+      id: theme.id,
+      name: theme.label,
+      appearance: theme.appearance,
+      colors: { ...theme.colors, canvas: "#111111" },
+      syntax: theme.syntax,
+    });
+    expect(chromeOnly.syntax).toEqual(theme.syntax);
+    expect(chromeOnly.colors.canvas).not.toBe(theme.colors.canvas);
+
+    const withoutSyntax = parseThemeFile({
+      version: THEME_FILE_VERSION,
+      name: "Plain",
+      appearance: "dark",
+      colors: { canvas: "#111111" },
+    });
+    expect(withoutSyntax.syntax).toBeUndefined();
+  });
+
   it("keeps sidebar artwork disabled for custom theme files", () => {
     const theme = parseThemeFile({
       version: THEME_FILE_VERSION,
@@ -335,6 +381,36 @@ describe("theme files", () => {
     expect(listener).toHaveBeenCalledTimes(2);
 
     unsubscribe();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not invalidate syntax preview on repeated chrome color tweaks", () => {
+    vi.stubGlobal("document", {
+      documentElement: {
+        classList: { toggle: vi.fn() },
+        dataset: {},
+        style: { removeProperty: vi.fn(), setProperty: vi.fn() },
+      },
+    });
+
+    const before = getThemePreviewRevision();
+    applyThemeColorPreview(T3_CHAT_THEME.colors, "light");
+    const afterSetup = getThemePreviewRevision();
+    expect(afterSetup).toBeGreaterThan(before);
+
+    applyThemeColorPreview(T3_CHAT_THEME.colors, "light");
+    applyThemeColorPreview(
+      { ...T3_CHAT_THEME.colors, accent: T3_CHAT_THEME.colors.canvas },
+      "light",
+    );
+    expect(getThemePreviewRevision()).toBe(afterSetup);
+
+    const darkColors = getThemeColorsForMode(T3_CHAT_THEME, "dark");
+    expect(darkColors).not.toBeNull();
+    applyThemeColorPreview(darkColors ?? T3_CHAT_THEME.colors, "dark");
+    expect(getThemePreviewRevision()).toBeGreaterThan(afterSetup);
+
+    applyThemePalette("system");
     vi.unstubAllGlobals();
   });
 
