@@ -63,6 +63,13 @@ import { useOpenInPreferredEditor } from "../editorPreferences";
 import { type DiffThemeName } from "../lib/diffRendering";
 import { fnv1a32 } from "../lib/diffRendering";
 import { LRUCache } from "../lib/lruCache";
+import {
+  createMermaidCacheKey,
+  getMermaidSvgPromise,
+  peekMermaidSvg,
+  shouldRenderMermaidDiagram,
+  type MermaidTheme,
+} from "../lib/mermaid";
 import { getSyntaxHighlighterPromise } from "../lib/syntaxHighlighting";
 import { RenderErrorBoundary } from "./RenderErrorBoundary";
 import { useDiffTheme } from "../hooks/useDiffTheme";
@@ -588,12 +595,14 @@ function MarkdownCodeBlock({
   language,
   fenceTitle,
   theme,
+  hideWrapToggle = false,
   children,
 }: {
   code: string;
   language: string;
   fenceTitle: string | null;
   theme: "light" | "dark";
+  hideWrapToggle?: boolean;
   children: ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
@@ -655,24 +664,26 @@ function MarkdownCodeBlock({
           />
         </span>
         <span className="flex items-center gap-0.5" role="toolbar" aria-label="Code block actions">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="chat-markdown-chrome-action"
-                  aria-pressed={wrapped}
-                  onClick={() => setWrapped((value) => !value)}
-                  aria-label={wrapLabel}
-                />
-              }
-            >
-              <WrapTextIcon className="size-3" />
-            </TooltipTrigger>
-            <TooltipPopup side="top">{wrapLabel}</TooltipPopup>
-          </Tooltip>
+          {hideWrapToggle ? null : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="chat-markdown-chrome-action"
+                    aria-pressed={wrapped}
+                    onClick={() => setWrapped((value) => !value)}
+                    aria-label={wrapLabel}
+                  />
+                }
+              >
+                <WrapTextIcon className="size-3" />
+              </TooltipTrigger>
+              <TooltipPopup side="top">{wrapLabel}</TooltipPopup>
+            </Tooltip>
+          )}
           <Tooltip>
             <TooltipTrigger
               render={
@@ -777,6 +788,37 @@ function UncachedShikiCodeBlock({
   return (
     <div className="chat-markdown-shiki" dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
   );
+}
+
+function mermaidDiagramAriaLabel(source: string): string {
+  const firstLine = source.split("\n").find((line) => line.trim().length > 0)?.trim();
+  if (firstLine == null) {
+    return "Mermaid diagram";
+  }
+  return firstLine.length > 80 ? firstLine.slice(0, 80) : firstLine;
+}
+
+function MermaidSvg({ svg, code }: { svg: string; code: string }) {
+  return (
+    <div
+      className="chat-markdown-mermaid"
+      aria-label={mermaidDiagramAriaLabel(code)}
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  );
+}
+
+function SuspenseMermaidDiagram({ code, theme }: { code: string; theme: MermaidTheme }) {
+  const cachedSvg = peekMermaidSvg(code, theme);
+  if (cachedSvg != null) {
+    return <MermaidSvg svg={cachedSvg} code={code} />;
+  }
+  return <UncachedMermaidDiagram code={code} theme={theme} />;
+}
+
+function UncachedMermaidDiagram({ code, theme }: { code: string; theme: MermaidTheme }) {
+  const svg = use(getMermaidSvgPromise(code, theme));
+  return <MermaidSvg svg={svg} code={code} />;
 }
 
 interface MarkdownFileLinkProps {
@@ -1656,23 +1698,44 @@ function ChatMarkdown({
 
         const language = extractFenceLanguage(codeBlock.className);
         const fenceTitle = extractFenceTitle(extractPreCodeMeta(node));
+        const highlightedCode = (
+          <RenderErrorBoundary fallback={<pre {...props}>{children}</pre>}>
+            <Suspense fallback={<pre {...props}>{children}</pre>}>
+              <SuspenseShikiCodeBlock
+                className={codeBlock.className}
+                code={codeBlock.code}
+                themeName={diffThemeName}
+                isStreaming={isStreaming}
+              />
+            </Suspense>
+          </RenderErrorBoundary>
+        );
+        const renderMermaid = shouldRenderMermaidDiagram(language, {
+          isStreaming,
+          sourceMarkdown: text,
+          code: codeBlock.code,
+        });
+
         return (
           <MarkdownCodeBlock
             code={codeBlock.code}
-            language={language}
+            language={renderMermaid ? "mermaid" : language}
             fenceTitle={fenceTitle}
             theme={resolvedTheme}
+            hideWrapToggle={renderMermaid}
           >
-            <RenderErrorBoundary fallback={<pre {...props}>{children}</pre>}>
-              <Suspense fallback={<pre {...props}>{children}</pre>}>
-                <SuspenseShikiCodeBlock
-                  className={codeBlock.className}
-                  code={codeBlock.code}
-                  themeName={diffThemeName}
-                  isStreaming={isStreaming}
-                />
-              </Suspense>
-            </RenderErrorBoundary>
+            {renderMermaid ? (
+              <RenderErrorBoundary
+                key={createMermaidCacheKey(codeBlock.code, resolvedTheme)}
+                fallback={highlightedCode}
+              >
+                <Suspense fallback={<pre {...props}>{children}</pre>}>
+                  <SuspenseMermaidDiagram code={codeBlock.code} theme={resolvedTheme} />
+                </Suspense>
+              </RenderErrorBoundary>
+            ) : (
+              highlightedCode
+            )}
           </MarkdownCodeBlock>
         );
       },
