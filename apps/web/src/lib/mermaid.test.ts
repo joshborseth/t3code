@@ -14,7 +14,9 @@ vi.mock("mermaid", () => ({
 
 import {
   __resetMermaidForTests,
+  createMermaidCacheKey,
   getMermaidSvgPromise,
+  isMermaidFenceClosed,
   isMermaidFenceLanguage,
   peekMermaidSvg,
   shouldRenderMermaidDiagram,
@@ -27,20 +29,97 @@ beforeEach(() => {
   mermaidRender.mockResolvedValue({ svg: "<svg data-diagram></svg>" });
 });
 
+const mermaidCode = "flowchart TD\n  A --> B";
+const closedMermaidMarkdown = "```mermaid\nflowchart TD\n  A --> B\n```";
+const truncatedMermaidMarkdown = "```mermaid\nflowchart TD\n  A --> B";
+
 describe("shouldRenderMermaidDiagram", () => {
   it("renders mermaid fences case-insensitively when not streaming", () => {
     expect(isMermaidFenceLanguage("mermaid")).toBe(true);
     expect(isMermaidFenceLanguage("MERMAID")).toBe(true);
     expect(isMermaidFenceLanguage("Mermaid")).toBe(true);
-    expect(shouldRenderMermaidDiagram("mermaid", false)).toBe(true);
-    expect(shouldRenderMermaidDiagram("MERMAID", false)).toBe(true);
+    expect(
+      shouldRenderMermaidDiagram("mermaid", {
+        isStreaming: false,
+        sourceMarkdown: truncatedMermaidMarkdown,
+        code: mermaidCode,
+      }),
+    ).toBe(true);
+    expect(
+      shouldRenderMermaidDiagram("MERMAID", {
+        isStreaming: false,
+        sourceMarkdown: truncatedMermaidMarkdown,
+        code: mermaidCode,
+      }),
+    ).toBe(true);
   });
 
-  it("does not render mermaid while streaming or for other languages", () => {
-    expect(shouldRenderMermaidDiagram("mermaid", true)).toBe(false);
-    expect(shouldRenderMermaidDiagram("ts", false)).toBe(false);
-    expect(shouldRenderMermaidDiagram("text", false)).toBe(false);
+  it("renders a closed mermaid fence while the message is still streaming", () => {
+    expect(isMermaidFenceClosed(closedMermaidMarkdown, mermaidCode)).toBe(true);
+    expect(
+      shouldRenderMermaidDiagram("mermaid", {
+        isStreaming: true,
+        sourceMarkdown: closedMermaidMarkdown,
+        code: mermaidCode,
+      }),
+    ).toBe(true);
+  });
+
+  it("does not render a truncated mermaid fence while streaming", () => {
+    expect(isMermaidFenceClosed(truncatedMermaidMarkdown, mermaidCode)).toBe(false);
+    expect(
+      shouldRenderMermaidDiagram("mermaid", {
+        isStreaming: true,
+        sourceMarkdown: truncatedMermaidMarkdown,
+        code: mermaidCode,
+      }),
+    ).toBe(false);
+  });
+
+  it("does not render mermaid while streaming if the fence source cannot be found", () => {
+    expect(isMermaidFenceClosed("no mermaid here", mermaidCode)).toBe(false);
+    expect(
+      shouldRenderMermaidDiagram("mermaid", {
+        isStreaming: true,
+        sourceMarkdown: "no mermaid here",
+        code: mermaidCode,
+      }),
+    ).toBe(false);
+  });
+
+  it("does not render other languages", () => {
+    expect(
+      shouldRenderMermaidDiagram("ts", {
+        isStreaming: false,
+        sourceMarkdown: closedMermaidMarkdown,
+        code: mermaidCode,
+      }),
+    ).toBe(false);
+    expect(
+      shouldRenderMermaidDiagram("text", {
+        isStreaming: false,
+        sourceMarkdown: closedMermaidMarkdown,
+        code: mermaidCode,
+      }),
+    ).toBe(false);
     expect(isMermaidFenceLanguage("ts")).toBe(false);
+  });
+});
+
+describe("createMermaidCacheKey", () => {
+  it("does not share cached SVG across different sources of the same length", async () => {
+    mermaidRender
+      .mockResolvedValueOnce({ svg: "<svg data-a></svg>" })
+      .mockResolvedValueOnce({ svg: "<svg data-b></svg>" });
+
+    const sourceA = "flowchart TD\n  A --> X";
+    const sourceB = "flowchart TD\n  A --> Y";
+    expect(sourceA.length).toBe(sourceB.length);
+    expect(createMermaidCacheKey(sourceA, "dark")).not.toBe(createMermaidCacheKey(sourceB, "dark"));
+
+    await getMermaidSvgPromise(sourceA, "dark");
+    expect(peekMermaidSvg(sourceA, "dark")).toBe("<svg data-a></svg>");
+    expect(peekMermaidSvg(sourceB, "dark")).toBeNull();
   });
 });
 

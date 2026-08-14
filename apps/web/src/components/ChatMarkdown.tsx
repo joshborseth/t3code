@@ -790,12 +790,19 @@ function UncachedShikiCodeBlock({
   );
 }
 
-function MermaidSvg({ svg }: { svg: string }) {
+function mermaidDiagramAriaLabel(source: string): string {
+  const firstLine = source.split("\n").find((line) => line.trim().length > 0)?.trim();
+  if (firstLine == null) {
+    return "Mermaid diagram";
+  }
+  return firstLine.length > 80 ? firstLine.slice(0, 80) : firstLine;
+}
+
+function MermaidSvg({ svg, code }: { svg: string; code: string }) {
   return (
     <div
       className="chat-markdown-mermaid"
-      role="img"
-      aria-label="Mermaid diagram"
+      aria-label={mermaidDiagramAriaLabel(code)}
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );
@@ -804,14 +811,14 @@ function MermaidSvg({ svg }: { svg: string }) {
 function SuspenseMermaidDiagram({ code, theme }: { code: string; theme: MermaidTheme }) {
   const cachedSvg = peekMermaidSvg(code, theme);
   if (cachedSvg != null) {
-    return <MermaidSvg svg={cachedSvg} />;
+    return <MermaidSvg svg={cachedSvg} code={code} />;
   }
   return <UncachedMermaidDiagram code={code} theme={theme} />;
 }
 
 function UncachedMermaidDiagram({ code, theme }: { code: string; theme: MermaidTheme }) {
   const svg = use(getMermaidSvgPromise(code, theme));
-  return <MermaidSvg svg={svg} />;
+  return <MermaidSvg svg={svg} code={code} />;
 }
 
 interface MarkdownFileLinkProps {
@@ -1704,7 +1711,11 @@ function ChatMarkdown({
             </Suspense>
           </RenderErrorBoundary>
         );
-        const renderMermaid = shouldRenderMermaidDiagram(language, isStreaming);
+        const renderMermaid = shouldRenderMermaidDiagram(language, {
+          isStreaming,
+          sourceMarkdown: text,
+          code: codeBlock.code,
+        });
 
         return (
           <MarkdownCodeBlock

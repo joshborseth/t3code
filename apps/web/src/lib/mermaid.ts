@@ -5,6 +5,9 @@ import { LRUCache } from "./lruCache";
 
 export type MermaidTheme = "light" | "dark";
 
+const SECONDARY_HASH_SEED = 0x9e3779b9;
+const SECONDARY_HASH_MULTIPLIER = 0x85ebca6b;
+const CLOSED_MERMAID_FENCE = /^\s*```/;
 const MAX_MERMAID_CACHE_ENTRIES = 200;
 const MAX_MERMAID_CACHE_MEMORY_BYTES = 20 * 1024 * 1024;
 
@@ -23,12 +26,34 @@ export function isMermaidFenceLanguage(language: string): boolean {
   return language.toLowerCase() === "mermaid";
 }
 
-export function shouldRenderMermaidDiagram(language: string, isStreaming: boolean): boolean {
-  return !isStreaming && isMermaidFenceLanguage(language);
+export function isMermaidFenceClosed(sourceMarkdown: string, code: string): boolean {
+  if (code.length === 0) {
+    return false;
+  }
+  const index = sourceMarkdown.lastIndexOf(code);
+  if (index === -1) {
+    return false;
+  }
+  return CLOSED_MERMAID_FENCE.test(sourceMarkdown.slice(index + code.length));
+}
+
+export function shouldRenderMermaidDiagram(
+  language: string,
+  options: { isStreaming: boolean; sourceMarkdown: string; code: string },
+): boolean {
+  if (!isMermaidFenceLanguage(language)) {
+    return false;
+  }
+  if (!options.isStreaming) {
+    return true;
+  }
+  return isMermaidFenceClosed(options.sourceMarkdown, options.code);
 }
 
 export function createMermaidCacheKey(source: string, theme: MermaidTheme): string {
-  return `${fnv1a32(source).toString(36)}:${source.length}:${theme}`;
+  const primary = fnv1a32(source).toString(36);
+  const secondary = fnv1a32(source, SECONDARY_HASH_SEED, SECONDARY_HASH_MULTIPLIER).toString(36);
+  return `${primary}:${secondary}:${source.length}:${theme}`;
 }
 
 export function peekMermaidSvg(source: string, theme: MermaidTheme): string | null {
@@ -81,6 +106,7 @@ function mermaidConfigForTheme(theme: MermaidTheme): MermaidConfig {
   };
 }
 
+// Dynamic import is the async chunk boundary so mermaid stays out of the initial bundle.
 function loadMermaid(): Promise<Mermaid> {
   mermaidLoadPromise ??= import("mermaid").then((module) => module.default);
   return mermaidLoadPromise;
